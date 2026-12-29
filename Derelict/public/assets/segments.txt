@@ -60,6 +60,12 @@ segment corridor_3 3x3
 0 0 0
 endsegment
 
+segment corridor_2 3x2
+0 0
+1 1
+0 0
+endsegment
+
 segment endcap 3x2
 0 0
 0 1

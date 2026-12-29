@@ -32,12 +32,14 @@ Provide a browser-based **mission editor** for the Derelict game, separated from
 
 ## 4. Functional Requirements
  - We start in **selection mode** by default, which lets us click a cell on the map.
- - Selecting a cell will display a possibly overlapping segment and any overlapping tokens in the selection bar.
+ - Clicking a section with nothing selected picks it up at the clicked square. Click again to place it once. Rotation pivots around the grabbed square. Tokens stay on their squares.
+ - Shift-click to inspect a cell and list its section and tokens without moving anything.
+ - Esc or switching tools restores the original section. Delete, Backspace or the red X discards it. Saving during a move preserves the original placement.
  - Items in the selection bar list are followed by a red **X**; clicking it removes that item from the board state.
  - Clicking an item on the segment or token palette switches to placement mode. The selection bar is cleared and shows only the item about to be placed with an **X** to cancel placement and return to selection mode.
-- Ghosting: selected segment/token follows mouse cursor until placed, displayed semi-transparently (or outlined if performance issues arise).
+- Section previews follow the pointer at full brightness with a dashed white outline. Token previews remain translucent.
 - Placement: clicking a valid location places the ghosted item in BoardState.
-- Placement mode is not canceled after pkacing the ghosted item, so that another instance can be placed with another click.
+- Palette tools stay active for repeated placement until canceled.
 - Rotation: rotate ghosted item 90° via buttons or keyboard shortcuts.
 - Unselect: cancel ghosting, return to selection mode.
 - File operations via modals (New, Load, Save, Play).
@@ -64,6 +66,6 @@ Provide a browser-based **mission editor** for the Derelict game, separated from
 5. Renderer shows changes immediately.
 
 ## 8. Notes
-- Ghosting will default to semi-transparent visual style; outlined fallback will be used if performance issues occur.
+
 - Graphical previews for the segment palette are not needed for MVP but design should anticipate them in future versions.
 

@@ -2,7 +2,6 @@ import type {
   BoardState,
   BoardStateAPI,
   EditorState,
-  GhostKind,
 } from '../types.js';
 
 function nextRot(rot: 0 | 90 | 180 | 270, dir: 1 | -1): 0 | 90 | 180 | 270 {
@@ -45,7 +44,11 @@ function segmentContains(
   return false;
 }
 
+type Cell = { x: number; y: number };
+type Segment = Parameters<BoardStateAPI['addSegment']>[1];
+
 export class EditorCore {
+  private move?: { original: Segment; offset: Cell };
   private _ui: EditorState = { selected: null, ghost: null, cell: null };
   private missionName: string;
 
@@ -71,7 +74,34 @@ export class EditorCore {
     this.state.missionName = name;
   }
 
+  get moving(): boolean {
+    return !!this.move;
+  }
+
+  pickUpSegment(cell: Cell): boolean {
+    if (this._ui.ghost || this._ui.selected) return false;
+    this.selectCell(cell);
+    const { segment } = this.getSelectionContents();
+    if (!segment) return false;
+
+    const { origin, type, rot, instanceId } = segment;
+    this.api.removeSegment(this.state, instanceId);
+    this.move = {
+      original: segment,
+      offset: { x: cell.x - origin.x, y: cell.y - origin.y },
+    };
+    this._ui = { ghost: { kind: 'segment', id: type, rot, cell: origin }, selected: null, cell: null };
+    return true;
+  }
+
+  private cancelMove(): void {
+    if (!this.move) return;
+    this.api.addSegment(this.state, this.move.original);
+    this.move = undefined;
+  }
+
   selectSegment(segmentId: string): void {
+    this.cancelMove();
     this._ui.selected = null;
     this._ui.cell = null;
     this._ui.ghost = {
@@ -83,6 +113,7 @@ export class EditorCore {
   }
 
   selectToken(tokenType: string): void {
+    this.cancelMove();
     this._ui.selected = null;
     this._ui.cell = null;
     this._ui.ghost = {
@@ -94,25 +125,40 @@ export class EditorCore {
   }
 
   selectCell(cell: { x: number; y: number }): void {
+    this.cancelMove();
     this._ui.ghost = null;
     this._ui.selected = null;
     this._ui.cell = cell;
   }
 
   clearSelection(): void {
+    this.cancelMove();
     this._ui.selected = null;
     this._ui.ghost = null;
     this._ui.cell = null;
   }
 
   setGhostCell(cell: { x: number; y: number } | null): void {
-    if (this._ui.ghost) this._ui.ghost.cell = cell;
+    const ghost = this._ui.ghost;
+    if (!ghost) return;
+    const offset = this.move?.offset;
+    ghost.cell = cell && offset ? { x: cell.x - offset.x, y: cell.y - offset.y } : cell;
   }
 
   rotateGhost(dir: 1 | -1): void {
-    if (this._ui.ghost) {
-      this._ui.ghost.rot = nextRot(this._ui.ghost.rot, dir);
+    const ghost = this._ui.ghost;
+    if (!ghost) return;
+    if (this.move && ghost.cell) {
+      // Rotate around the square under the pointer, even for rectangular sections.
+      const def = this.state.segmentDefs.find((d) => d.segmentId === ghost.id);
+      if (!def?.width || !def.height) return;
+      const { width, height } = def;
+      const bounds = ghost.rot % 180 ? { width: height, height: width } : { width, height };
+      const { offset } = this.move;
+      this.move.offset = rotateLocal(offset, dir === 1 ? 90 : 270, bounds);
+      this.setGhostCell({ x: ghost.cell.x + offset.x, y: ghost.cell.y + offset.y });
     }
+    ghost.rot = nextRot(ghost.rot, dir);
   }
 
   rotate(dir: 1 | -1): void {
@@ -145,6 +191,12 @@ export class EditorCore {
     if (!g || !g.cell) return { ok: false, error: 'no-ghost' };
     try {
       if (g.kind === 'segment') {
+        if (this.move) {
+          this.api.addSegment(this.state, { ...this.move.original, origin: g.cell, rot: g.rot });
+          this.move = undefined;
+          this.clearSelection();
+          return { ok: true };
+        }
         const id = `seg-${Date.now()}`;
         this.api.addSegment(this.state, {
           instanceId: id,
@@ -176,6 +228,11 @@ export class EditorCore {
   }
 
   deleteSelection(): void {
+    if (this.move) {
+      this.move = undefined;
+      this.clearSelection();
+      return;
+    }
     const sel = this._ui.selected;
     if (!sel) return;
     this.deleteItem(sel.kind, sel.id);
@@ -208,26 +265,30 @@ export class EditorCore {
   }
 
   clearBoard(): void {
+    this.clearSelection();
     this.api.importBoardText(this.state, '');
     this.setMissionName('Unnamed Mission');
-    this.clearSelection();
   }
 
   newMission(name: string, size: number, segLibText: string, tokenLibText: string): void {
+    this.clearSelection();
     this.state = this.api.newBoard(size, segLibText, tokenLibText);
     this.setMissionName(name || 'Unnamed Mission');
-    this.clearSelection();
   }
 
   loadMission(text: string): void {
+    this.clearSelection();
     const m = text.match(/^mission:\s*(.+)$/m);
     this.setMissionName(m ? m[1].trim() : 'Unnamed Mission');
     this.api.importBoardText(this.state, text);
-    this.clearSelection();
   }
 
   saveMission(name = this.missionName): string {
     this.setMissionName(name);
-    return this.api.exportBoardText(this.state, this.missionName);
+    // An uncommitted move must not silently delete the section from a save.
+    const snapshot = this.move
+      ? { ...this.state, segments: [...this.state.segments, this.move.original] }
+      : this.state;
+    return this.api.exportBoardText(snapshot, this.missionName);
   }
 }

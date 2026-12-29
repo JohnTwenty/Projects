@@ -70,7 +70,7 @@ async function init() {
       btn.addEventListener('click', () => {
         core.selectToken(t.type);
         ui.setPaletteSelection(null);
-        ui.drawGhost();
+        ui.render();
         ui.updateSelectionBar();
         if (selectedTokenBtn) selectedTokenBtn.classList.remove('selected');
         btn.classList.add('selected');
@@ -88,31 +88,20 @@ async function init() {
   }
 
   const segPalette = document.getElementById('segment-palette');
-  const viewportEl = document.getElementById('viewport');
+  const viewport = app.querySelector<HTMLCanvasElement>('#viewport')!;
   const unselectBtn = document.getElementById('unselect');
   segPalette?.addEventListener('click', clearTokenSelection);
-  viewportEl?.addEventListener('click', clearTokenSelection);
+  viewport.addEventListener('click', clearTokenSelection);
   unselectBtn?.addEventListener('click', clearTokenSelection);
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') clearTokenSelection();
   });
 
-  function resize() {
-    const vp = document.getElementById('viewport') as HTMLCanvasElement | null;
-    const overlay = document.getElementById('overlay') as HTMLCanvasElement | null;
-    if (!vp || !overlay) return;
-    const rect = vp.getBoundingClientRect();
-    vp.width = overlay.width = rect.width;
-    vp.height = overlay.height = rect.height;
-    renderer.resize(rect.width, rect.height);
-  }
-
-  window.addEventListener('resize', () => {
-    resize();
-    ui.render();
-  });
-
-  resize();
+  // Match the game board. Resizing the window only changes the scrollable pane.
+  const size = 2560;
+  const overlay = app.querySelector<HTMLCanvasElement>('#overlay')!;
+  viewport.width = viewport.height = overlay.width = overlay.height = size;
+  renderer.resize(size, size);
   ui.render();
 }
 

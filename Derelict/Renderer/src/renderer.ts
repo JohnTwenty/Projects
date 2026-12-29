@@ -47,9 +47,8 @@ export function createRenderer(): Renderer {
     for (const e of manifest.entries) entryMap.set(e.key, e);
 
     ctx.save();
-    ctx.globalAlpha = 0.5;
-
     if (ghost.kind === 'token') {
+      ctx.globalAlpha = 0.5;
       const sprite = entryMap.get(ghost.id);
       const rect = boardToScreen(ghost.cell, vp);
       const image = sprite ? resolver(sprite.file) : undefined;
@@ -133,10 +132,20 @@ export function createRenderer(): Renderer {
             continue;
           }
         }
-        ctx.fillStyle = 'rgba(0,0,255,0.5)';
+        ctx.fillStyle = 'blue';
         ctx.fillRect(rect.x, rect.y, rect.width, rect.height);
       }
     }
+    const rect = boardToScreen(ghost.cell, vp);
+    const sideways = ghost.rot === 90 || ghost.rot === 270;
+    ctx.strokeStyle = '#fff';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([6, 4]);
+    ctx.strokeRect(
+      rect.x, rect.y,
+      rect.width * (sideways ? height : width),
+      rect.height * (sideways ? width : height),
+    );
     ctx.restore();
   }
 
