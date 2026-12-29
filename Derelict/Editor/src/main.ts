@@ -35,13 +35,14 @@ async function init() {
     .filter((l) => l.startsWith('type='))
     .map((l) => l.split('=')[1]);
 
-  const state: any = BoardState.newBoard(40, segLib, tokLib);
+  const state: any = BoardState.newBoard(BoardState.DEFAULT_BOARD_SIZE, segLib, tokLib);
   // Augment state for Editor expectations
   state.segmentDefs = segmentDefs;
   state.tokenTypes = tokenTypes.map((t) => ({ type: t }));
   state.missionName = 'Unnamed Mission';
 
-  const { core, ui } = createEditor(app, renderer, BoardState, state);
+  const editorApi = { ...BoardState, importBoardText: BoardState.importPlayableMission };
+  const { core, ui } = createEditor(app, renderer, editorApi, state);
 
   const imageCache = new Map<string, HTMLImageElement>();
   renderer.setAssetResolver((key: string) => {
@@ -98,7 +99,7 @@ async function init() {
   });
 
   // Match the game board. Resizing the window only changes the scrollable pane.
-  const size = 2560;
+  const size = BoardState.DEFAULT_BOARD_SIZE * 64;
   const overlay = app.querySelector<HTMLCanvasElement>('#overlay')!;
   viewport.width = viewport.height = overlay.width = overlay.height = size;
   renderer.resize(size, size);

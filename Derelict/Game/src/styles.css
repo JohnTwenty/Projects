@@ -50,8 +50,6 @@ html, body {
 }
 
 #viewport {
-  width: 2560px;
-  height: 2560px;
   background: #000;
   display: block;
 }

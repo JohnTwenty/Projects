@@ -2,7 +2,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'fs';
 import path from 'path';
-import { newBoard, importBoardText, exportBoardText } from '../dist/api/public.js';
+import { newBoard, importBoardText, importPlayableMission, exportBoardText, addToken } from '../dist/api/public.js';
 
 const fixture = (p) => fs.readFileSync(path.join('fixtures', p), 'utf8');
 
@@ -16,6 +16,22 @@ describe('mission import/export', () => {
     importBoardText(board, missionText);
     assert.strictEqual(board.segments.length, 3);
     assert.strictEqual(board.tokens.length, 2);
+  });
+
+  it('expands legacy missions without moving pieces and round-trips the new corner', () => {
+    const board = newBoard(45, segLib, tokLib);
+    importBoardText(board, missionText);
+    assert.equal(board.size, 40);
+    const old = exportBoardText(board, 'Test');
+    const mission = importPlayableMission(board, missionText);
+    assert.equal(mission.size, 45);
+    assert.equal(exportBoardText(board, 'Test'), old.replace('board: 40', 'board: 45'));
+    addToken(board, { instanceId: 'M2', type: 'marine', rot: 0, cells: [{ x: 44, y: 44 }] });
+    const saved = exportBoardText(board, 'Test');
+    const restored = newBoard(40, segLib, tokLib);
+    importPlayableMission(restored, saved);
+    assert.equal(restored.size, 45);
+    assert.equal(exportBoardText(restored, 'Test'), saved);
   });
 
   it('export -> import preserves IDs', () => {
