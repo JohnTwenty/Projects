@@ -1,20 +1,30 @@
 name: Publish games to GitHub Pages
 
 on:
-  push:
-    branches: [main]
   pull_request:
     branches: [main]
-  workflow_dispatch:
+    types: [opened, synchronize, reopened, closed, edited]
+  workflow_call:
+    inputs:
+      revision:
+        type: string
+        required: true
+      site:
+        type: string
+        required: true
 
 permissions:
   contents: read
 
 jobs:
   build:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.revision || github.sha }}
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -46,29 +56,17 @@ jobs:
           done
 
       - name: Test editor layout in Chrome
-        if: github.event_name == 'pull_request'
+        if: inputs.site != 'main'
         run: |
           npm install --prefix .github/tests --no-save playwright-core@1.56.1
           python3 -m http.server 8000 --bind 127.0.0.1 --directory _site &
           trap 'kill $!' EXIT
           node .github/tests/editor-layout.mjs
 
-      - uses: actions/upload-pages-artifact@v3
-        if: github.ref == 'refs/heads/main'
+      - uses: actions/upload-artifact@v4
+        if: inputs.site != ''
         with:
+          name: ${{ inputs.site }}
           path: _site
-
-  deploy:
-    if: github.ref == 'refs/heads/main'
-    needs: build
-    runs-on: ubuntu-latest
-    concurrency: github-pages
-    permissions:
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - id: deployment
-        uses: actions/deploy-pages@v4
+          retention-days: 1
+          if-no-files-found: error
