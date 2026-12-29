@@ -1,62 +1,66 @@
-name: Deploy Derelict to GitHub Pages
+name: Publish games to GitHub Pages
 
 on:
   push:
     branches: [main]
-    paths:
-      - 'Projects/Derelict/**'
-      - '.github/workflows/deploy-derelict.yml'
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
-  build-and-deploy:
+  build:
     runs-on: ubuntu-latest
-
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
 
-#      - name: Install dependencies
-#        run: npm install
-#        working-directory: ./Derelict
-      - run: npm test
-        working-directory: ./Derelict
-      
-#      - name: Build all workspaces
-#        run: npm run build
-#        working-directory: ./Derelict
+      - name: Test SweeperGame2
+        run: npm test
+        working-directory: SweeperGame2
 
-#      - name: Prepare deployment folder
-#        run: |
-#          mkdir -p combined-dist
-#          for d in BoardState Renderer Editor Game Players Rules; do
-#            if [ -d "Projects/Derelict/$d/dist" ]; then
-#              cp -r "Projects/Derelict/$d/dist" "combined-dist/$d"
-#            fi
-#          done
+      - name: Build and test Derelict
+        working-directory: Derelict
+        run: |
+          npm install --global typescript@5.9.3
+          npm test
 
-      - name: Upload artifact
-        uses: actions/upload-pages-artifact@v3
+      - name: Assemble the site
+        run: |
+          mkdir _site
+          cp -R index.html SweeperGame SweeperGame2 _site/
+          # Keep existing /Projects/public/ links and relative module imports working.
+          cd Derelict
+          cp -R --parents public favicon.ico */dist */src/*.css ../_site/
+
+      - name: Check published entry points
+        working-directory: _site
+        run: |
+          for file in index.html SweeperGame/index.html SweeperGame2/index.html \
+                      public/game.html public/index.html Game/dist/src/main.js Editor/dist/src/main.js; do
+            test -s "$file" || { echo "Missing $file"; exit 1; }
+          done
+
+      - uses: actions/upload-pages-artifact@v3
+        if: github.ref == 'refs/heads/main'
         with:
-          path: ./Derelict
+          path: _site
 
   deploy:
-    needs: build-and-deploy
+    if: github.ref == 'refs/heads/main'
+    needs: build
     runs-on: ubuntu-latest
+    concurrency: github-pages
     permissions:
       pages: write
       id-token: write
-
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
-
     steps:
-      - name: Deploy to GitHub Pages
-        id: deployment
+      - id: deployment
         uses: actions/deploy-pages@v4
