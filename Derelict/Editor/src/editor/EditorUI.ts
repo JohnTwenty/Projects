@@ -23,7 +23,7 @@ export class EditorUI {
     this.overlay = qs<HTMLCanvasElement>(container, '#overlay');
     this.segPalette = qs<HTMLElement>(container, '#segment-palette');
      this.selectionList = qs<HTMLElement>(container, '#selection-list');
-    this.viewport.title = 'Click to move a section · Shift-click to inspect a cell';
+    this.viewport.title = 'Click to move a counter or section · Shift-click to choose a piece';
     this.populatePalettes();
     this.wireEvents();
     this.updateSelectionBar();
@@ -79,11 +79,9 @@ export class EditorUI {
           this.updateSelectionBar();
         }
       } else {
-        if (ev.shiftKey || !this.core.pickUpSegment(cell)) {
-          this.core.selectCell(cell);
-        } else {
-          this.render();
-        }
+        if (ev.shiftKey) this.core.selectCell(cell);
+        else this.core.pickUpAt(cell);
+        if (this.core.moving) this.render();
         this.updateSelectionBar();
       }
     });
@@ -326,20 +324,6 @@ export class EditorUI {
     }
   }
 
-  private refreshSelectionHighlight() {
-    const sel = this.core.ui.selected;
-    const items = Array.from(this.selectionList.querySelectorAll('li'));
-    for (const li of items) {
-      if (
-        sel &&
-        li.dataset['id'] === sel.id &&
-        li.dataset['kind'] === sel.kind
-      )
-        li.classList.add('selected');
-      else li.classList.remove('selected');
-    }
-  }
-
   updateSelectionBar() {
     this.selectionList.innerHTML = '';
     const ui = this.core.ui;
@@ -350,7 +334,7 @@ export class EditorUI {
       del.textContent = 'X';
       if (this.core.moving) {
         li.title = 'Click to place · Esc to restore · Delete to remove';
-        del.title = 'Delete section';
+        del.title = ui.ghost.kind === 'token' ? 'Delete counter' : 'Delete section';
       }
       del.addEventListener('click', () => {
         if (this.core.moving) this.core.deleteSelection();
@@ -380,7 +364,6 @@ export class EditorUI {
       const li = this.makeSelectionItem('token', t.instanceId, t.type);
       this.selectionList.appendChild(li);
     }
-    this.refreshSelectionHighlight();
   }
 
   private makeSelectionItem(
@@ -389,27 +372,26 @@ export class EditorUI {
     label: string,
   ): HTMLElement {
     const li = createEl('li');
-    li.textContent = label;
-    li.dataset['kind'] = kind;
-    li.dataset['id'] = id;
-    const del = createEl('span', 'del');
+    const pick = createEl('button');
+    pick.textContent = label;
+    pick.title = 'Pick up ' + id + ' to move or rotate';
+    pick.addEventListener('click', () => {
+      const cell = this.core.ui.cell;
+      if (!cell) return;
+      if (kind === 'token') this.core.pickUpToken(id);
+      else this.core.pickUpSegment(cell);
+      this.updateSelectionBar();
+      this.render();
+    });
+    const del = createEl('button', 'del');
     del.textContent = 'X';
-    del.addEventListener('click', (ev) => {
-      ev.stopPropagation();
+    del.title = 'Delete ' + label;
+    del.addEventListener('click', () => {
       this.core.deleteItem(kind, id);
       this.updateSelectionBar();
       this.render();
     });
-    li.textContent += ' ';
-    li.appendChild(del);
-    if (kind === 'token') {
-      li.addEventListener('click', () => {
-        this.core.selectExisting('token', id);
-        this.refreshSelectionHighlight();
-      });
-    } else {
-      li.classList.add('no-select');
-    }
+    li.append(pick, del);
     return li;
   }
 

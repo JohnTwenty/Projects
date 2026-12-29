@@ -147,17 +147,19 @@ html, body {
 	 padding:0; 
 }
 #selection-list li {
-	 display:flex; 
-	 justify-content:space-between; 
-	 cursor:pointer; 
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 4px;
+  margin-top: 3px;
 }
-#selection-list li.no-select {
-	 cursor:default; 
+#selection-list button {
+  cursor: pointer;
+  padding: 3px 6px;
 }
-#selection-list li.selected {
-	 background:#444; 
-	 color:#fff; 
-	 font-weight:bold; 
+#selection-list button:first-child {
+  flex: 1;
+  text-align: left;
 }
 #selection-list .del {
 	 color:red; 
