@@ -50,6 +50,17 @@ try {
   await moving.click();
   await clickCell(12, 12);
   assert.equal(await moving.count(), 0);
+
+  // A rotated two-cell corridor occupies three columns and two rows.
+  await page.getByText('corridor_2', { exact: true }).click();
+  await page.keyboard.press('r');
+  await clickCell(5, 5);
+  await page.keyboard.press('Escape');
+  await clickCell(6, 7);
+  assert.equal(await moving.count(), 0);
+  await clickCell(6, 6);
+  assert.ok(await moving.isVisible());
+  assert.match(await page.locator('#selection-list').innerText(), /corridor_2/);
 } finally {
   await browser.close();
 }
