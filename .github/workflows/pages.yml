@@ -1,0 +1,139 @@
+name: Deploy games and PR previews
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  # Run the publisher from main, including when a PR closes without merging.
+  workflow_run:
+    workflows: ['Publish games to GitHub Pages']
+    types: [completed]
+  # Exercise assembly without publishing when changing the workflow itself.
+  pull_request:
+    branches: [main]
+    paths: ['.github/workflows/**']
+
+permissions:
+  contents: read
+  pull-requests: read
+
+# Take the snapshot after acquiring the lock. A newer pending run always
+# reconciles every open PR, even when GitHub coalesces queued events.
+concurrency:
+  group: pages-${{ github.event_name == 'pull_request' && github.run_id || 'publish' }}
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    if: >-
+      (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) ||
+      (github.ref == 'refs/heads/main' &&
+       (github.event_name != 'workflow_run' ||
+        (github.event.workflow_run.event == 'pull_request' &&
+         github.event.workflow_run.head_repository.full_name == github.repository)))
+    runs-on: ubuntu-latest
+    outputs:
+      sites: ${{ steps.plan.outputs.result }}
+    steps:
+      - id: plan
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const repo = context.repo
+            const { data: main } = await github.rest.repos.getCommit({ ...repo, ref: 'main' })
+            const pulls = await github.paginate(github.rest.pulls.list, {
+              ...repo, state: 'open', base: 'main', per_page: 100
+            })
+            const sites = [{ site: 'main', revision: main.sha }]
+            for (const pr of pulls) {
+              if (pr.head.repo?.id === context.payload.repository.id)
+                sites.push({ site: String(pr.number), revision: pr.head.sha })
+            }
+            return sites
+
+  # Each revision builds in its own read-only job without deployment credentials.
+  build:
+    needs: plan
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.sites) }}
+    permissions:
+      contents: read
+    uses: ./.github/workflows/deploy-derelict.yml
+    with:
+      site: ${{ matrix.site }}
+      revision: ${{ matrix.revision }}
+
+  assemble:
+    needs: [plan, build]
+    # A broken preview must not prevent a successful main build from shipping.
+    if: ${{ !cancelled() && needs.plan.result == 'success' }}
+    runs-on: ubuntu-latest
+    outputs:
+      previews: ${{ steps.combine.outputs.previews }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: builds
+      - id: combine
+        name: Assemble production and successful previews
+        run: |
+          test -s builds/main/index.html
+          mv builds/main _site
+          mkdir _site/pr-preview
+          for dir in builds/*; do
+            number=${dir##*/}
+            [[ $number =~ ^[0-9]+$ ]] || continue
+            test -s "$dir/index.html"
+            mv "$dir" "_site/pr-preview/$number"
+            echo "Preview #$number" >> "$GITHUB_STEP_SUMMARY"
+          done
+          previews=$(node -p "JSON.stringify(require('fs').readdirSync('_site/pr-preview'))")
+          echo "previews=$previews" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-pages-artifact@v3
+        if: github.event_name != 'pull_request'
+        with:
+          path: _site
+
+  deploy:
+    needs: assemble
+    if: ${{ !cancelled() && needs.assemble.result == 'success' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    outputs:
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
+
+  links:
+    needs: [assemble, deploy]
+    if: ${{ !cancelled() && needs.deploy.result == 'success' && needs.assemble.outputs.previews != '[]' }}
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: write
+    steps:
+      - uses: actions/github-script@v7
+        env:
+          PREVIEWS: ${{ needs.assemble.outputs.previews }}
+          SITE: ${{ needs.deploy.outputs.url }}
+        with:
+          script: |
+            const marker = '<!-- projects-pages-preview -->'
+            for (const id of JSON.parse(process.env.PREVIEWS)) {
+              const issue = { ...context.repo, issue_number: Number(id) }
+              const url = process.env.SITE.replace(/\/$/, '') + '/pr-preview/' + id + '/'
+              const body = [marker, '[Preview games](' + url + ') · [Open editor](' + url + 'public/index.html)',
+                'Updates after successful builds. Removed when this PR closes.'].join('\n\n')
+              const comments = await github.paginate(github.rest.issues.listComments, { ...issue, per_page: 100 })
+              const old = comments.find(c => c.user.login === 'github-actions[bot]' && c.body.startsWith(marker))
+              if (!old) await github.rest.issues.createComment({ ...issue, body })
+              else if (old.body !== body)
+                await github.rest.issues.updateComment({ ...context.repo, comment_id: old.id, body })
+            }
