@@ -45,6 +45,14 @@ jobs:
             test -s "$file" || { echo "Missing $file"; exit 1; }
           done
 
+      - name: Test editor layout in Chrome
+        if: github.event_name == 'pull_request'
+        run: |
+          npm install --prefix .github/tests --no-save playwright-core@1.56.1
+          python3 -m http.server 8000 --bind 127.0.0.1 --directory _site &
+          trap 'kill $!' EXIT
+          node .github/tests/editor-layout.mjs
+
       - uses: actions/upload-pages-artifact@v3
         if: github.ref == 'refs/heads/main'
         with:
