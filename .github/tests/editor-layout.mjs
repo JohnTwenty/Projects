@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright-core';
 
@@ -8,6 +9,7 @@ try {
   const corridor = page.getByText('corridor_3', { exact: true });
   await corridor.waitFor();
 
+  const boardPixels = 45 * 64;
   for (const [width, height] of [[1363, 936], [1024, 600], [1920, 1080]]) {
     await page.setViewportSize({ width, height });
     await page.waitForFunction(() => {
@@ -20,8 +22,8 @@ try {
     assert.ok(panel.width > 0 && panel.x + panel.width <= width, 'Sidebar outside viewport');
     const pane = await page.locator('#viewport-wrap').boundingBox();
     assert.ok(pane.width > 0 && pane.x + pane.width <= panel.x, 'Map overlaps sidebar');
-    assert.equal(map.width, 40 * 64);
-    assert.equal(map.height, 40 * 64);
+    assert.equal(map.width, boardPixels);
+    assert.equal(map.height, boardPixels);
     assert.ok(await page.locator('#viewport-wrap').evaluate(el =>
       getComputedStyle(el).overflow === 'auto' &&
       el.scrollWidth > el.clientWidth && el.scrollHeight > el.clientHeight
@@ -39,7 +41,7 @@ try {
   await corridor.click();
   assert.equal(await page.locator('#segment-palette .selected').innerText(), 'corridor_3');
   const map = await page.locator('#viewport').boundingBox();
-  const size = Math.min(map.width, map.height) / 40;
+  const size = 64;
   const clickCell = (x, y) => page.mouse.click(map.x + (x + 0.5) * size, map.y + (y + 0.5) * size);
   const moving = page.locator('#selection-list .del[title="Delete section"]');
   await clickCell(3, 3);
@@ -90,9 +92,31 @@ try {
   await page.keyboard.press('Escape');
   await page.mouse.click(map.x + 160, map.y + 160);
   assert.match(await page.locator('#selection-list').innerText(), /marine/);
+  // Load the original 40x40 mission and exercise the new bottom-right square.
+  await page.getByRole('button', { name: 'Load', exact: true }).click();
+  await page.getByText('Suicide-Mission', { exact: true }).click();
+  await page.locator('.modal-overlay').waitFor({ state: 'hidden' });
+  await page.getByRole('button', { name: 'marine', exact: true }).click();
   await pane.evaluate(el => el.scrollTo(el.scrollWidth, el.scrollHeight));
-  assert.ok(await pane.evaluate(el => el.scrollTop + el.clientHeight === 2560 &&
-    el.scrollLeft + el.clientWidth === 2560));
+  assert.ok(await pane.evaluate((el, pixels) => el.scrollTop + el.clientHeight === pixels &&
+    el.scrollLeft + el.clientWidth === pixels, boardPixels));
+  const end = await page.locator('#viewport').boundingBox();
+  await page.mouse.click(end.x + boardPixels - 32, end.y + boardPixels - 32);
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'OK', exact: true }).click();
+  const saved = await readFile(await (await download).path(), 'utf8');
+  assert.match(saved, /^board: 45$/m);
+  assert.ok(saved.includes('corridor_5 pos=(0,10) rot=90'));
+  assert.ok(saved.includes('marine pos=(44,44)'));
+
+  await page.goto('http://127.0.0.1:8000/public/game.html');
+  await page.getByRole('button', { name: 'OK', exact: true }).click();
+  await page.waitForFunction(pixels => {
+    const canvas = document.querySelector('#viewport');
+    return canvas.width === pixels && canvas.clientWidth === pixels && canvas.clientHeight === pixels;
+  }, boardPixels);
 } finally {
   await browser.close();
 }

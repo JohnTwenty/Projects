@@ -107,8 +107,6 @@ async function init() {
 
   const canvas = document.createElement("canvas");
   canvas.id = "viewport";
-  canvas.width = 2560;
-  canvas.height = 2560;
   wrap.appendChild(canvas);
 
   const logArea = document.createElement("div");
@@ -214,6 +212,8 @@ async function init() {
   const rendererCore = createRenderer();
   rendererCore.loadSpriteManifestFromText(manifestText);
 
+  const size = BoardState.DEFAULT_BOARD_SIZE * 64;
+  canvas.style.width = canvas.style.height = `${size}px`;
   const viewport: any = { origin: { x: 0, y: 0 }, scale: 1, cellSize: 32 };
   let currentState: any = null;
   let currentBoard: any = null;
@@ -284,7 +284,6 @@ async function init() {
   };
   function render(state: any) {
     currentState = state;
-    const size = 2560;
     canvas.width = size;
     canvas.height = size;
     rendererCore.resize(size, size);
@@ -317,10 +316,10 @@ async function init() {
   async function startGameFromText(text: string, twoPlayer: boolean) {
     currentGame?.dispose();
     logArea.textContent = "";
-    const board: any = BoardState.newBoard(40, segLib, tokLib);
+    const board: any = BoardState.newBoard(BoardState.DEFAULT_BOARD_SIZE, segLib, tokLib);
     // ensure renderer knows dimensions for each segment
     board.segmentDefs = segmentDefs;
-    const mission = BoardState.importBoardText(board, text);
+    const mission = BoardState.importPlayableMission(board, text);
     currentBoard = board;
     const initTurn =
       typeof mission.rules?.turn === "number" ? mission.rules.turn : 1;

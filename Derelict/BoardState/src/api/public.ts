@@ -6,6 +6,8 @@ import { serializeMission } from '../io/mission.serialize.js';
 export type { MissionData } from '../io/mission.parse.js';
 import { createState, resetBoard, placeSegment, removeSegmentAtCoordInternal, placeToken, removeTokenInternal, cellTypeAt, cellsInSameSegment, tokensAt, findByIdInternal } from '../core/boardState.js';
 
+export const DEFAULT_BOARD_SIZE = 45;
+
 export function newBoard(size: number, segmentLibrary: string, tokenLibrary: string): BoardState {
   const segDefs = parseSegmentLibrary(segmentLibrary);
   const tokDefs = parseTokenLibrary(tokenLibrary);
@@ -15,7 +17,17 @@ export function newBoard(size: number, segmentLibrary: string, tokenLibrary: str
 }
 
 export function importBoardText(state: BoardState, text: string) {
+  return applyMission(state, parseMission(text));
+}
+
+// The editor and game expand old maps without changing the generic file importer.
+export function importPlayableMission(state: BoardState, text: string) {
   const mission = parseMission(text);
+  if (mission.size === 40) mission.size = DEFAULT_BOARD_SIZE;
+  return applyMission(state, mission);
+}
+
+function applyMission(state: BoardState, mission: ReturnType<typeof parseMission>) {
   resetBoard(state as any, mission.size || state.size);
   for (const s of mission.segments) {
     placeSegment(state as any, s);
