@@ -23,6 +23,7 @@ export class EditorUI {
     this.overlay = qs<HTMLCanvasElement>(container, '#overlay');
     this.segPalette = qs<HTMLElement>(container, '#segment-palette');
      this.selectionList = qs<HTMLElement>(container, '#selection-list');
+    this.viewport.title = 'Click to move a section · Shift-click to inspect a cell';
     this.populatePalettes();
     this.wireEvents();
     this.updateSelectionBar();
@@ -37,7 +38,7 @@ export class EditorUI {
       li.addEventListener('click', () => {
         this.core.selectSegment(seg.segmentId);
         this.setPaletteSelection(seg.segmentId);
-        this.drawGhost();
+        this.render();
         this.updateSelectionBar();
       });
       this.segPalette.appendChild(li);
@@ -67,16 +68,20 @@ export class EditorUI {
         { x: ev.clientX - rect.left, y: ev.clientY - rect.top },
         cellSize,
       );
-      const clamped = clampCell(cell, state.size);
+      if (cell.x < 0 || cell.y < 0 || cell.x >= state.size || cell.y >= state.size) return;
       if (this.core.ui.ghost) {
-        this.core.setGhostCell(clamped);
+        this.core.setGhostCell(cell);
         const res = this.core.placeGhost();
         if (res.ok) {
           this.render();
           this.updateSelectionBar();
         }
       } else {
-        this.core.selectCell(clamped);
+        if (ev.shiftKey || !this.core.pickUpSegment(cell)) {
+          this.core.selectCell(cell);
+        } else {
+          this.render();
+        }
         this.updateSelectionBar();
       }
     });
@@ -152,7 +157,7 @@ export class EditorUI {
         this.core.clearSelection();
         this.setPaletteSelection(null);
         this.updateSelectionBar();
-        this.drawGhost();
+        this.render();
       },
       delete: () => {
         this.core.deleteSelection();
@@ -341,11 +346,16 @@ export class EditorUI {
       li.textContent = ui.ghost.id + ' ';
       const del = createEl('span', 'del');
       del.textContent = 'X';
+      if (this.core.moving) {
+        li.title = 'Click to place · Esc to restore · Delete to remove';
+        del.title = 'Delete section';
+      }
       del.addEventListener('click', () => {
-        this.core.clearSelection();
+        if (this.core.moving) this.core.deleteSelection();
+        else this.core.clearSelection();
         this.setPaletteSelection(null);
         this.updateSelectionBar();
-        this.drawGhost();
+        this.render();
       });
       li.appendChild(del);
       this.selectionList.appendChild(li);

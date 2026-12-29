@@ -9,6 +9,12 @@ class Ctx {
   clearRect(x: number, y: number, w: number, h: number) {
     this.ops.push(['clearRect', x, y, w, h]);
   }
+  setLineDash(pattern: number[]) {
+    this.ops.push(['dash', ...pattern]);
+  }
+  strokeRect(...bounds: number[]) {
+    this.ops.push(['stroke', ...bounds]);
+  }
   save() {
     this.ops.push(['save']);
   }
@@ -60,7 +66,7 @@ describe('Renderer.drawGhost', () => {
     );
   });
 
-  it('draws segment ghosts using terrain sprites with alpha', () => {
+  it('draws full-brightness segment previews with rotated dashed bounds', () => {
     const ctx = new Ctx();
     const r = createRenderer();
     r.setSpriteManifest({
@@ -73,11 +79,11 @@ describe('Renderer.drawGhost', () => {
       size: 10,
       segments: [],
       tokens: [],
-      segmentDefs: [{ segmentId: 's', grid: [[1]] }],
+      segmentDefs: [{ segmentId: 's', grid: [[1, 1]] }],
     };
     r.drawGhost(
       ctx as any,
-      { kind: 'segment', id: 's', rot: 0, cell: { x: 1, y: 2 } },
+      { kind: 'segment', id: 's', rot: 90, cell: { x: 1, y: 2 } },
       state,
       { origin: { x: 0, y: 0 }, scale: 1, cellSize: 32 },
     );
@@ -85,11 +91,13 @@ describe('Renderer.drawGhost', () => {
       ctx.ops.some(
         (o) =>
           o[0] === 'drawImage' &&
-          o[1] === 0.5 &&
+          o[1] === 1 &&
           o[o.length - 4] === 0 &&
           o[o.length - 3] === 0,
       ),
     );
+    assert.deepEqual(ctx.ops.find(o => o[0] === 'dash'), ['dash', 6, 4]);
+    assert.deepEqual(ctx.ops.find(o => o[0] === 'stroke'), ['stroke', 32, 64, 32, 64]);
     assert.ok(
       ctx.ops.some((o) => o[0] === 'translate' && o[1] === 32 && o[2] === 64),
     );

@@ -70,7 +70,7 @@ async function init() {
       btn.addEventListener('click', () => {
         core.selectToken(t.type);
         ui.setPaletteSelection(null);
-        ui.drawGhost();
+        ui.render();
         ui.updateSelectionBar();
         if (selectedTokenBtn) selectedTokenBtn.classList.remove('selected');
         btn.classList.add('selected');

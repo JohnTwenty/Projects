@@ -20,10 +20,36 @@ try {
     assert.ok(panel.width > 0 && panel.x + panel.width <= width, 'Sidebar outside viewport');
     assert.ok(map.width > 0 && map.x + map.width <= panel.x, 'Map overlaps sidebar');
     assert.deepEqual(await page.locator('#overlay').boundingBox(), map);
+    const labels = page.locator('#token-palette button div');
+    assert.ok(await labels.count() > 0);
+    assert.ok(await labels.evaluateAll(nodes => nodes.every(label => {
+      const button = label.parentElement.getBoundingClientRect();
+      const box = label.getBoundingClientRect();
+      return box.bottom <= button.bottom - 2 && box.top >= button.top;
+    })), 'Token labels must fit inside their buttons');
   }
 
   await corridor.click();
   assert.equal(await page.locator('#segment-palette .selected').innerText(), 'corridor_3');
+  const map = await page.locator('#viewport').boundingBox();
+  const size = Math.min(map.width, map.height) / 40;
+  const clickCell = (x, y) => page.mouse.click(map.x + (x + 0.5) * size, map.y + (y + 0.5) * size);
+  const moving = page.locator('#selection-list .del[title="Delete section"]');
+  await clickCell(3, 3);
+  await page.keyboard.press('Escape');
+  await clickCell(4, 4);
+  assert.ok(await moving.isVisible());
+  await clickCell(12, 12);
+  assert.equal(await moving.count(), 0);
+  await clickCell(4, 4);
+  assert.equal(await moving.count(), 0);
+  await clickCell(12, 12);
+  assert.ok(await moving.isVisible());
+  await page.keyboard.press('Escape');
+  await clickCell(12, 12);
+  await moving.click();
+  await clickCell(12, 12);
+  assert.equal(await moving.count(), 0);
 } finally {
   await browser.close();
 }
