@@ -33,8 +33,9 @@ Provide a browser-based **mission editor** for the Derelict game, separated from
 ## 4. Functional Requirements
  - We start in **selection mode** by default, which lets us click a cell on the map.
  - Clicking a section with nothing selected picks it up at the clicked square. Click again to place it once. Rotation pivots around the grabbed square. Tokens stay on their squares.
- - Shift-click to inspect a cell and list its section and tokens without moving anything.
- - Esc or switching tools restores the original section. Delete, Backspace or the red X discards it. Saving during a move preserves the original placement.
+ - A single counter takes priority over its section. Click it to pick it up with its original facing, rotate with R or Shift+R, then click once to drop it.
+ - Click a stack, or Shift-click any square, to list its contents. Click a counter or section name to move that piece independently.
+ - Esc or switching tools restores the original counter or section. Delete, Backspace or the red X discards it. Saving during a move preserves the original placement.
  - Items in the selection bar list are followed by a red **X**; clicking it removes that item from the board state.
  - Clicking an item on the segment or token palette switches to placement mode. The selection bar is cleared and shows only the item about to be placed with an **X** to cancel placement and return to selection mode.
 - Section previews follow the pointer at full brightness with a dashed white outline. Token previews remain translucent.

@@ -72,6 +72,36 @@ try {
   assert.match(await page.locator('#selection-list').innerText(), /corridor_2/);
   await page.keyboard.press('Escape');
 
+  // Choose one counter without disturbing the other counter or its section.
+  const selection = page.locator('#selection-list');
+  const held = selection.locator('[title="Delete counter"]');
+  for (const name of ['marine', 'door']) {
+    await page.locator('#token-palette').getByRole('button', { name, exact: true }).click();
+    await clickCell(6, 6);
+    await page.keyboard.press('Escape');
+  }
+  await clickCell(6, 6);
+  assert.equal(await selection.locator('li').count(), 3);
+  await selection.getByRole('button', { name: 'marine', exact: true }).click();
+  assert.ok(await held.isVisible());
+  await page.keyboard.press('r');
+  await clickCell(9, 7);
+  assert.equal(await held.count(), 0);
+  await clickCell(6, 6);
+  assert.match(await selection.innerText(), /door/);
+  await page.keyboard.press('Escape');
+  await page.keyboard.down('Shift');
+  await clickCell(6, 6);
+  await page.keyboard.up('Shift');
+  await selection.getByRole('button', { name: 'corridor_2' }).click();
+  assert.ok(await moving.isVisible());
+  await page.keyboard.press('Escape');
+  await clickCell(9, 7);
+  assert.ok(await held.isVisible());
+  await held.click();
+  await clickCell(9, 7);
+  assert.equal(await selection.locator('li').count(), 0);
+
   // Scroll both axes with a marine in hand. The sprite should follow a stationary pointer.
   await page.setViewportSize({ width: 1024, height: 600 });
   await page.getByRole('button', { name: 'marine', exact: true }).click();

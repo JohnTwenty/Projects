@@ -47,8 +47,12 @@ function segmentContains(
 type Cell = { x: number; y: number };
 type Segment = Parameters<BoardStateAPI['addSegment']>[1];
 
+type Token = Parameters<BoardStateAPI['addToken']>[1];
+
 export class EditorCore {
-  private move?: { original: Segment; offset: Cell };
+  private move?:
+    | { kind: 'segment'; original: Segment; offset: Cell }
+    | { kind: 'token'; original: Token; anchor: Cell };
   private _ui: EditorState = { selected: null, ghost: null, cell: null };
   private missionName: string;
 
@@ -78,6 +82,29 @@ export class EditorCore {
     return !!this.move;
   }
 
+  pickUpAt(cell: Cell): void {
+    if (this._ui.ghost) return;
+    this.selectCell(cell);
+    const { tokens } = this.getSelectionContents();
+    // Leave a stack in the selection list until the user chooses a piece.
+    if (tokens.length === 1) this.pickUpToken(tokens[0].instanceId);
+    else if (!tokens.length) this.pickUpSegment(cell);
+  }
+
+  pickUpToken(id: string): void {
+    const cell = this._ui.cell;
+    if (!cell || this._ui.ghost) return;
+    const token: Token | undefined = this.getSelectionContents().tokens.find(t => t.instanceId === id);
+    if (!token) return;
+    this.api.removeToken(this.state, id);
+    this.move = { kind: 'token', original: token, anchor: cell };
+    this._ui = {
+      ghost: { kind: 'token', id: token.type, rot: token.rot, cell },
+      selected: null,
+      cell: null,
+    };
+  }
+
   pickUpSegment(cell: Cell): boolean {
     if (this._ui.ghost || this._ui.selected) return false;
     this.selectCell(cell);
@@ -87,6 +114,7 @@ export class EditorCore {
     const { origin, type, rot, instanceId } = segment;
     this.api.removeSegment(this.state, instanceId);
     this.move = {
+      kind: 'segment',
       original: segment,
       offset: { x: cell.x - origin.x, y: cell.y - origin.y },
     };
@@ -96,7 +124,8 @@ export class EditorCore {
 
   private cancelMove(): void {
     if (!this.move) return;
-    this.api.addSegment(this.state, this.move.original);
+    if (this.move.kind === 'token') this.api.addToken(this.state, this.move.original);
+    else this.api.addSegment(this.state, this.move.original);
     this.move = undefined;
   }
 
@@ -141,14 +170,14 @@ export class EditorCore {
   setGhostCell(cell: { x: number; y: number } | null): void {
     const ghost = this._ui.ghost;
     if (!ghost) return;
-    const offset = this.move?.offset;
+    const offset = this.move?.kind === 'segment' ? this.move.offset : null;
     ghost.cell = cell && offset ? { x: cell.x - offset.x, y: cell.y - offset.y } : cell;
   }
 
   rotateGhost(dir: 1 | -1): void {
     const ghost = this._ui.ghost;
     if (!ghost) return;
-    if (this.move && ghost.cell) {
+    if (this.move?.kind === 'segment' && ghost.cell) {
       // Rotate around the square under the pointer, even for rectangular sections.
       const def = this.state.segmentDefs.find((d) => d.segmentId === ghost.id);
       if (!def?.width || !def.height) return;
@@ -190,13 +219,21 @@ export class EditorCore {
     const g = this._ui.ghost;
     if (!g || !g.cell) return { ok: false, error: 'no-ghost' };
     try {
-      if (g.kind === 'segment') {
-        if (this.move) {
+      if (this.move) {
+        if (this.move.kind === 'segment') {
           this.api.addSegment(this.state, { ...this.move.original, origin: g.cell, rot: g.rot });
-          this.move = undefined;
-          this.clearSelection();
-          return { ok: true };
+        } else {
+          const { original, anchor } = this.move;
+          const dx = g.cell.x - anchor.x;
+          const dy = g.cell.y - anchor.y;
+          const cells = original.cells.map(({ x, y }) => ({ x: x + dx, y: y + dy }));
+          this.api.addToken(this.state, { ...original, cells, rot: g.rot });
         }
+        this.move = undefined;
+        this.clearSelection();
+        return { ok: true };
+      }
+      if (g.kind === 'segment') {
         const id = `seg-${Date.now()}`;
         this.api.addSegment(this.state, {
           instanceId: id,
@@ -285,10 +322,12 @@ export class EditorCore {
 
   saveMission(name = this.missionName): string {
     this.setMissionName(name);
-    // An uncommitted move must not silently delete the section from a save.
-    const snapshot = this.move
-      ? { ...this.state, segments: [...this.state.segments, this.move.original] }
-      : this.state;
+    // Save the last committed position while a piece is in hand.
+    let snapshot = this.state;
+    if (this.move) {
+      const key = this.move.kind === 'token' ? 'tokens' : 'segments';
+      snapshot = { ...this.state, [key]: [...this.state[key], this.move.original] };
+    }
     return this.api.exportBoardText(snapshot, this.missionName);
   }
 }
