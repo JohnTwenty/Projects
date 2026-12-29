@@ -1,12 +1,15 @@
-# Projects 
-Various AI coding experiments.
+# Projects
+
+Various AI coding experiments. [Browse all games on GitHub Pages](https://johntwenty.github.io/Projects/).
 
 ## SweeperGame
-Basic 5x5 Minesweeper browser game.
+
+[Play SweeperGame](https://johntwenty.github.io/Projects/SweeperGame/index.html), a 5×5 Minesweeper game.
 
 ## SweeperGame2
-Better Minesweeper, with unit tests and PNG sprite based graphics and [github pages hosting](https://johntwenty.github.io/Projects/SweeperGame2/index.html).
+
+[Play SweeperGame2](https://johntwenty.github.io/Projects/SweeperGame2/index.html), a version with PNG sprites and unit tests.
 
 ## Derelict
-Turn based [tactical browser game](https://github.com/JohnTwenty/Projects/tree/main/Derelict).
 
+[Play Derelict](https://johntwenty.github.io/Projects/public/game.html), a turn-based tactical game. [Open the map editor](https://johntwenty.github.io/Projects/public/index.html) to create missions or see the [project documentation](Derelict/README.md).
