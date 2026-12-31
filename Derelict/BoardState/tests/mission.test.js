@@ -84,3 +84,24 @@ it('migrates unnumbered markers and blips, dropping obsolete lurk tokens', () =>
   assert.equal(mission.rules.finite_aliens, true);
   assert.ok(!exportBoardText(board).includes('lurk'));
 });
+
+it('skips missing assets on import while preserving known placements and rules', () => {
+  const text = [
+    'board: 45', 'instances:', '  old: missing_section pos=(2,2) rot=0',
+    '  room: L_room_5x5 pos=(2,2) rot=90', 'tokens:',
+    '  x: missing_token pos=(3,3) rot=0', '  m: marine pos=(3,3) rot=180',
+    'rules:', '  no_lurk: true',
+  ].join('\n');
+  for (const load of [importBoardText, importPlayableMission]) {
+    const board = newBoard(45, fixture('lib_segments.txt'), fixture('lib_tokens.txt'));
+    const mission = load(board, text);
+    assert.deepEqual(mission.segments.map(s => s.instanceId), ['room']);
+    assert.deepEqual(mission.tokens.map(t => t.instanceId), ['m']);
+    assert.equal(mission.rules.no_lurk, true);
+    assert.equal(board.segments.length, 1);
+    assert.equal(board.tokens.length, 1);
+    assert.doesNotMatch(exportBoardText(board), /missing_/);
+    assert.throws(() => load(board, text.replace('missing_section', 'L_room_5x5')),
+      e => e.code === 'ERR_OVERLAP');
+  }
+});

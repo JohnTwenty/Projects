@@ -1697,12 +1697,12 @@ test('dispersed squads alternate across rooms after regular deployment and forfe
   const token = (type, x) => ({ type, instanceId: type + x, cells: [cell(x)], rot: 0 });
   const board = {
     size: 15,
-    segments: ['a', 'b', 'c', 'd'].map(instanceId => ({
-      instanceId, type: instanceId === 'd' ? 'corridor_2' : 'T_room_3x3',
+    segments: ['a', 'b', 'c', 'd', 'e'].map(instanceId => ({
+      instanceId, type: instanceId === 'd' ? 'corridor_2' : instanceId === 'e' ? 'T_junction_3x3' : 'T_room_5x5',
     })),
     [Symbol('indices')]: {
       tokenCells: new Map(),
-      segCells: new Map(['a','a','b','b','c','c','d'].map((instanceId, x) =>
+      segCells: new Map(['a','a','b','b','c','c','d','e'].map((instanceId, x) =>
         [x + ',0', { instanceId, cellType: x === 5 ? 0 : 1 }])),
     },
     tokens: [

@@ -4,7 +4,7 @@ import { parseTokenLibrary } from '../io/tokenLib.parse.js';
 import { parseMission } from '../io/mission.parse.js';
 import { serializeMission } from '../io/mission.serialize.js';
 export type { MissionData } from '../io/mission.parse.js';
-import { createState, resetBoard, placeSegment, removeSegmentAtCoordInternal, placeToken, removeTokenInternal, cellTypeAt, cellsInSameSegment, tokensAt, findByIdInternal } from '../core/boardState.js';
+import { type InternalState, hasAsset, createState, resetBoard, placeSegment, removeSegmentAtCoordInternal, placeToken, removeTokenInternal, cellTypeAt, cellsInSameSegment, tokensAt, findByIdInternal } from '../core/boardState.js';
 
 export const DEFAULT_BOARD_SIZE = 45;
 
@@ -33,12 +33,16 @@ export function importPlayableMission(state: BoardState, text: string) {
 }
 
 function applyMission(state: BoardState, mission: ReturnType<typeof parseMission>) {
-  resetBoard(state as any, mission.size || state.size);
+  const board = state as InternalState;
+  resetBoard(board, mission.size || state.size);
+  // Skip missing library entries while keeping placement checks for known assets.
+  mission.segments = mission.segments.filter(s => hasAsset(board, s));
+  mission.tokens = mission.tokens.filter(t => hasAsset(board, t));
   for (const s of mission.segments) {
-    placeSegment(state as any, s);
+    placeSegment(board, s);
   }
   for (const t of mission.tokens) {
-    placeToken(state as any, t);
+    placeToken(board, t);
   }
   return mission;
 }

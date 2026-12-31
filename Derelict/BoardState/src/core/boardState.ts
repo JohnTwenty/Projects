@@ -52,6 +52,10 @@ function assertInBounds(state: InternalState, c: Coord) {
   }
 }
 
+export function hasAsset(state: InternalState, item: SegmentInstance | TokenInstance): boolean {
+  return 'origin' in item ? state[SEGMENT_DEFS].has(item.type) : state[TOKEN_DEFS].has(item.type);
+}
+
 export function placeSegment(state: InternalState, inst: SegmentInstance): void {
   const def = state[SEGMENT_DEFS].get(inst.type);
   if (!def) throw new BoardError(ERR_UNKNOWN_SEGMENT_DEF, `Unknown segment type ${inst.type}`);

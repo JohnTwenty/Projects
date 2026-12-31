@@ -9,26 +9,26 @@ instances:
   seg-1759075059270: T_room_5x5 pos=(8,10) rot=180
   seg-1759075093814: corridor_4 pos=(9,15) rot=90
   seg-1759075120829: L_room_5x5 pos=(8,19) rot=90
-  seg-1759075145491: T_room_3x3 pos=(13,20) rot=270
+  seg-1759075145491: T_junction_3x3 pos=(13,20) rot=270
   seg-1759075157217: corridor_3 pos=(13,17) rot=0
   seg-1759075159130: corridor_3 pos=(13,23) rot=0
   seg-1759075244211: corridor_3 pos=(13,11) rot=0
-  seg-1759075276501: T_room_3x3 pos=(16,11) rot=0
-  seg-1759075287563: L_room_3x3 pos=(16,8) rot=180
+  seg-1759075276501: T_junction_3x3 pos=(16,11) rot=0
+  seg-1759075287563: L_junction_3x3 pos=(16,8) rot=180
   seg-1759075328908: corridor_3 pos=(19,11) rot=0
   seg-1759075330380: corridor_3 pos=(19,8) rot=0
-  seg-1759075333765: X_room_3x3 pos=(22,8) rot=0
-  seg-1759075334762: X_room_3x3 pos=(22,11) rot=0
+  seg-1759075333765: X_junction_3x3 pos=(22,8) rot=0
+  seg-1759075334762: X_junction_3x3 pos=(22,11) rot=0
   seg-1759075363659: corridor_3 pos=(25,8) rot=0
   seg-1759075365399: corridor_3 pos=(25,11) rot=0
-  seg-1759075376289: T_room_3x3 pos=(28,8) rot=270
-  seg-1759075377263: T_room_3x3 pos=(28,11) rot=270
+  seg-1759075376289: T_junction_3x3 pos=(28,8) rot=270
+  seg-1759075377263: T_junction_3x3 pos=(28,11) rot=270
   seg-1759075398186: corridor_3 pos=(22,5) rot=90
   seg-1759075412355: C_room_5x5 pos=(21,0) rot=180
   seg-1759075472289: corridor_3 pos=(28,14) rot=0
   seg-1759075473634: corridor_3 pos=(28,5) rot=0
   seg-1759075533234: corridor_5 pos=(22,14) rot=90
-  seg-1759075541000: T_room_3x3 pos=(22,19) rot=0
+  seg-1759075541000: T_junction_3x3 pos=(22,19) rot=0
   seg-1759075551809: corridor_3 pos=(25,19) rot=90
   seg-1759075553145: corridor_3 pos=(19,19) rot=90
 

@@ -64,7 +64,7 @@ The default victory conditions still apply to both sides.
 
 ## Rooms
 
-A **room** is a placed segment whose type name contains `room`, such as `T_room_3x3`. Each placement counts as a separate room, even when two rooms share the same type or touch. Only traversable cells of that segment are room spaces for deployment.
+A **room** is a placed segment whose type name contains `room`, such as `T_room_5x5`. A 3×3 junction, such as `T_junction_3x3`, does not count as a room for dispersed deployment. Each placement counts as a separate room, even when two rooms share the same type or touch. Only traversable cells of that segment are room spaces for deployment.
 
 ## Marine Deployment
 
