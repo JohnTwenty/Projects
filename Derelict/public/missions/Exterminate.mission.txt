@@ -1,4 +1,4 @@
-mission: 2 - Exterminate
+mission: Exterminate
 profile: mission
 version: 1
 board: 45
@@ -79,3 +79,8 @@ tokens:
   tok-1798582548142: door pos=(18,26) rot=270
   tok-1798582565171: door pos=(7,28) rot=0
   tok-1798582566285: door pos=(9,28) rot=0
+
+rules:
+  finite_aliens: true
+  no_blip_2s: true
+  no_lurk: true
