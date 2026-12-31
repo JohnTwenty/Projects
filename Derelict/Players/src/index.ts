@@ -5,6 +5,8 @@ export interface Choice {
   type: 'marine' | 'action';
   coord?: Coord;
   action?:
+    | 'assault'
+    | 'turn'
     | 'move'
     | 'turnLeft'
     | 'turnRight'
@@ -13,10 +15,10 @@ export interface Choice {
     | 'shoot'
     | 'reveal'
     | 'deploy'
-      | 'entry'
-      | 'confirm'
-      | 'cancel'
-      | 'done'
+    | 'entry'
+    | 'confirm'
+    | 'cancel'
+    | 'done'
     | 'guard'
     | 'overwatch'
     | 'command'
@@ -24,8 +26,8 @@ export interface Choice {
     | 'unjam'
     | 'decline';
   unitId?: string;
-    privateMessage?: string;
-    apCost?: number;
+  privateMessage?: string;
+  apCost?: number;
   apRemaining?: number;
   commandPointsRemaining?: number;
 }
@@ -60,3 +62,5 @@ export class RandomAI implements Player {
     return options[idx];
   }
 }
+
+export { AlienAI } from './alien.js';
