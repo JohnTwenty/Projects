@@ -6,7 +6,10 @@ export interface RendererLike {
   render(state: BoardState): void;
 }
 
+import { showReserves, type EntryGroup } from './reserves.js';
+
 export interface ChooseUI {
+  reserves?: () => EntryGroup[];
   container: HTMLElement;
   cellToRect: (coord: Coord) => {
     x: number;
@@ -51,7 +54,7 @@ export class Game implements GameApi {
     await this.rules.runGame(this.player1, this.player2);
   }
 
-  async choose(options: Choice[]): Promise<Choice> {
+  async choose(options: Choice[], alien = false): Promise<Choice> {
     if (!this.ui) return options[0];
 
     // Ensure any previous selection overlays or listeners are removed
@@ -59,7 +62,7 @@ export class Game implements GameApi {
 
     return new Promise<Choice>((resolve) => {
       const { container, cellToRect, buttons } = this.ui!;
-      const modalActions = ["reroll", "accept", "turn", "unjam", "decline"];
+      const modalActions = ["reroll", "accept", "turn", "unjam", "decline", "confirm", "cancel"];
       const useModal =
         options.length > 0 &&
         options.length <= 2 &&
@@ -76,7 +79,7 @@ export class Game implements GameApi {
         const dlg = document.createElement("div");
         dlg.className = "modal";
         const heading = document.createElement("h2");
-        heading.textContent = "Choose";
+        heading.textContent = options[0].privateMessage ?? "Choose";
         dlg.appendChild(heading);
         const btnRow = document.createElement("div");
         btnRow.className = "actions";
@@ -260,6 +263,9 @@ export class Game implements GameApi {
             cleanup();
             resolve(opt);
           });
+        }
+        if (opt.action === 'entry' && opt.coord) {
+          addOverlay(opt.coord, '#00edca', 'deploy', () => { cleanup(); resolve(opt); });
         }
         if (opt.type === "action" && opt.action === "deploy" && opt.coord) {
           addOverlay(opt.coord, "green", "deploy", () => {
@@ -479,7 +485,12 @@ export class Game implements GameApi {
         addTurnHighlight(turnRightOpt.coord);
       }
 
+      const clearReserves = showReserves(container, cellToRect, this.ui?.reserves?.() ?? [],
+        options, alien, c => this.board.getCellType?.(c) !== 1 &&
+          !this.board.tokens.some(t => t.cells.some(cell => cell.x === c.x && cell.y === c.y)),
+        (option) => { cleanup(); resolve(option); });
       const cleanup = () => {
+        clearReserves();
         for (const o of overlays) o.el.remove();
         buttons.activate.removeEventListener("click", onActivate);
         buttons.move.removeEventListener("click", onMove);
@@ -598,6 +609,7 @@ export class Game implements GameApi {
       buttons.command.disabled = !options.some(
         (o) => o.type === "action" && o.action === "command",
       );
+      buttons.pass.textContent = '(P)ass';
       buttons.pass.disabled = !options.some(
         (o) => o.type === "action" && o.action === "pass",
       );

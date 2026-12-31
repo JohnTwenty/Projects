@@ -29,7 +29,7 @@ When this button is pressed the "New Game" dialog is dismissed and the following
 1. The BoardState is loaded from the file. 
 2. The Rules object is instanced. 
 3. The two Player objects are instanced.  The first player is always a Human player, the second player is Human or Computer.
-   The first player always controls "marine" tokens while the second player controls "alien" or "blip" tokens.
+   The first player always controls "marine" tokens while the second player controls "alien" or any of the three blip tokens (`blip_1`, `blip_2`, `blip_3`).
 4. rules.validate(boardState) is called to check if the boardState is a legitimate starting point for the rules. If this fails, an error message is displayed, and when that is dismissed, we return to a "new game" dialog.
 
 ## UI 
@@ -119,3 +119,11 @@ Buttons that end activation should have a message to this effect on hover in the
 If during such a UI callback the user takes an action like pressing the New Game button and and confirms, the runGame() function is returned to and aborted via error message or exception before proceeding.
 
 The game proceeds with the the players taking turns and getting a chance to make decisions until some victory condition in the rules is achieved.  At that point victory is declared and runGame() exits. 
+
+## Reinforcement controls
+
+During draws the alien player sees the value and the remaining draw count in the sidebar. Click a highlighted entry to assign the blip. With No Lurk, only legal destinations are highlighted and placement costs 1 AP.
+
+Click a fan to inspect its reserve. If every nearby cell is in use, the count appears in a corner of the entry instead. The two rows distinguish blips from revealed aliens. Crossed-out counters have already activated. Select an eligible counter, then click the highlighted entry cell or **Enter · 1 AP**. A lurking blip can instead use **Reveal**. If some aliens will be forfeited, confirm the loss or cancel. Set each alien's facing with the turn controls and **Confirm facing**.
+
+On a shared screen, only the alien player should view the alien turn. Blip values are hidden on the marine turn and omitted from the shared game log. Save files contain the stack order and private values in plain text.

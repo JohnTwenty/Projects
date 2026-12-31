@@ -71,3 +71,16 @@ describe('mission import/export', () => {
     });
   });
 
+
+it('migrates unnumbered markers and blips, dropping obsolete lurk tokens', () => {
+  const tokens = 'version: 1\ntype=blip_1\ntype=drop_marine_1\ntype=start_marine_1';
+  const board = newBoard(45, fixture('lib_segments.txt'), tokens);
+  const mission = importPlayableMission(board, [
+    'board: 45', 'tokens:', '  x: lurk pos=(2,2) rot=0',
+    '  b: blip pos=(2,3) rot=0', '  d: drop_marine pos=(2,4) rot=0',
+    '  s: start_marine pos=(2,5) rot=90', 'rules:', '  finite_aliens: true',
+  ].join('\n'));
+  assert.deepEqual(mission.tokens.map(t => t.type), ['blip_1','drop_marine_1','start_marine_1']);
+  assert.equal(mission.rules.finite_aliens, true);
+  assert.ok(!exportBoardText(board).includes('lurk'));
+});

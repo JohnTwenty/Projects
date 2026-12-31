@@ -343,6 +343,10 @@ async function init() {
       () => renderer.render(board),
       updateStatus,
       {
+        no_blip_2s: mission.rules?.no_blip_2s === true,
+        finite_aliens: mission.rules?.finite_aliens === true,
+        no_lurk: mission.rules?.no_lurk === true,
+        reinforcements: mission.rules?.reinforcements,
         turn: initTurn,
         activePlayer: initPlayer,
         commandPoints: initCommandPoints,
@@ -360,13 +364,16 @@ async function init() {
     });
     const p2 = twoPlayer
       ? new Players.HumanPlayer({
-          choose: (options: any) => game.choose(options),
+          choose: (options: any) => game.choose(options, true),
           messageBox: (msg: string) => game.messageBox(msg),
           log: (msg: string, color?: string) => game.log(msg, color),
         })
       : new Players.RandomAI();
     game = new Game(board, renderer, rules, p1, p2, {
       container: wrap,
+      reserves: () => rules.supply.entries.map((entry: any) => ({
+        entry, units: rules.supply.at(entry.instanceId),
+      })),
       cellToRect: (coord: any) => rendererCore.boardToScreen(coord, viewport),
       buttons: {
         activate: btnActivate,
@@ -387,6 +394,15 @@ async function init() {
     currentGame = game;
     try {
       await game.start();
+      if (rules.outcome) {
+        const body = createEl('p');
+        body.textContent = rules.outcome;
+        await new Promise<void>(resolve => {
+          const dialog = showModal('Mission complete', body, [
+            { label: 'Continue', onClick: () => { dialog.close(); resolve(); } },
+          ]);
+        });
+      }
     } catch (e) {
       await new Promise<void>((resolve) => {
         const body = createEl("div");
@@ -540,6 +556,7 @@ async function init() {
     const text = BoardState.exportBoardText(currentBoard, "savegame", {
       rules: rulesState
         ? {
+            ...currentRules.saveReinforcements(),
             turn: rulesState.turn,
             activeplayer: rulesState.activePlayer,
             commandpoints:

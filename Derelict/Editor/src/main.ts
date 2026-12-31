@@ -5,7 +5,7 @@ async function init() {
   const app = document.getElementById('app');
   if (!app) return;
 
-  const [{ createRenderer }, BoardState] = await Promise.all([
+  const [{ createRenderer, drawSquadBadge }, BoardState] = await Promise.all([
     import(new URL('../../../Renderer/dist/src/renderer.js', import.meta.url).href),
     import(new URL('../../../BoardState/dist/api/public.js', import.meta.url).href),
   ]);
@@ -63,10 +63,22 @@ async function init() {
       const btn = document.createElement('button');
       const img = document.createElement('img');
       const file = spriteMap.get(t.type);
+      if (file && /^(drop|start)_marine_[1-4]$/.test(t.type)) {
+        const icon = document.createElement('canvas');
+        icon.width = icon.height = 64;
+        icon.style.width = icon.style.height = '48px';
+        img.onload = () => {
+          const ctx = icon.getContext('2d')!;
+          ctx.drawImage(img, 0, 0, 64, 64);
+          drawSquadBadge(ctx, t.type, 0, 0, 64);
+        };
+        btn.appendChild(icon);
+      } else {
+        btn.appendChild(img);
+      }
       if (file) img.src = file;
       const label = document.createElement('div');
       label.textContent = t.type;
-      btn.appendChild(img);
       btn.appendChild(label);
       btn.addEventListener('click', () => {
         core.selectToken(t.type);

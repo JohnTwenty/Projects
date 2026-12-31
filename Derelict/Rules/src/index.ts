@@ -1,3 +1,4 @@
+import { Reinforcements, type MissionFlags, type ReserveUnit } from './reinforcements.js';
 import type { BoardState, Coord, TokenInstance, Rotation } from 'derelict-boardstate';
 import type { Player, Choice } from 'derelict-players';
 
@@ -31,6 +32,7 @@ export class BasicRules implements Rules {
   private flamerFuel = 6;
   private marineTurnStarted = false;
   private alienTurnStarted = false;
+  readonly supply: Reinforcements;
   private marineDeploymentDone = false;
   private overwatchHistory = new Map<string, string | null>();
   constructor(
@@ -43,7 +45,8 @@ export class BasicRules implements Rules {
       commandPoints?: number;
       flamerFuel?: number;
     }) => void,
-    initialState?: {
+    initialState?: MissionFlags & {
+      reinforcements?: string;
       turn?: number;
       activePlayer?: number;
       commandPoints?: number;
@@ -51,6 +54,8 @@ export class BasicRules implements Rules {
     },
     private onLog?: (message: string, color?: string) => void,
   ) {
+    const { no_blip_2s = false, finite_aliens = false, no_lurk = false } = initialState ?? {};
+    this.supply = new Reinforcements(board, { no_blip_2s, finite_aliens, no_lurk }, initialState?.reinforcements);
     if (initialState) {
       if (typeof initialState.turn === 'number') this.turn = initialState.turn;
       if (typeof initialState.activePlayer === 'number') this.activePlayer = initialState.activePlayer;
@@ -64,7 +69,12 @@ export class BasicRules implements Rules {
         this.flamerFuel = initialState.flamerFuel;
       }
     }
-    const existingBlipIds = this.board.tokens
+    const allUnits = [...board.tokens, ...this.supply.units];
+    for (const { instanceId } of allUnits) {
+      const n = /^alien-(\d+)$/.exec(instanceId);
+      if (n) this.nextAlienId = Math.max(this.nextAlienId, Number(n[1]) + 1);
+    }
+    const existingBlipIds = allUnits
       .map((t) => t.instanceId)
       .filter((id): id is string => typeof id === 'string' && id.startsWith('blip-'))
       .map((id) => Number.parseInt(id.slice(5), 10))
@@ -89,6 +99,10 @@ export class BasicRules implements Rules {
     }
   }
 
+  saveReinforcements() {
+    return { ...this.supply.flags, reinforcements: JSON.stringify(this.supply.state) };
+  }
+
   getState() {
     return {
       turn: this.turn,
@@ -101,17 +115,11 @@ export class BasicRules implements Rules {
   private evaluateVictoryConditions(): { winner: 'marine' | 'alien'; reason: string } | null {
     const tokens = this.board.tokens;
     const marines = tokens.filter((t) => isMarine(t));
-    if (marines.length === 0) {
-      return { winner: 'alien', reason: 'All marines have been eliminated' };
-    }
-
+    const eliminated = !tokens.some(t => isBlip(t) || t.type === 'alien') &&
+      !this.supply.units.length && !this.supply.possible;
     const objectiveCells = tokens
       .filter((t) => t.type === 'objective')
       .flatMap((t) => t.cells);
-    if (objectiveCells.length === 0) {
-      return null;
-    }
-
     const objectiveOnFire = objectiveCells.some((cell) =>
       tokens.some(
         (tok) => tok.type === 'flame' && tok.cells.some((c) => sameCoord(c, cell)),
@@ -120,6 +128,10 @@ export class BasicRules implements Rules {
     if (objectiveOnFire) {
       return { winner: 'marine', reason: 'Objective ignited by flames' };
     }
+
+    if (!marines.length) return { winner: 'alien', reason: 'All marines have been eliminated' };
+    const elimination = eliminated ? { winner: 'marine' as const, reason: 'No aliens or reinforcements remain' } : null;
+    if (!objectiveCells.length) return elimination;
 
     const flamerMarine = marines.find((t) => t.type === 'marine_flame');
     if (!flamerMarine) {
@@ -133,15 +145,18 @@ export class BasicRules implements Rules {
       return { winner: 'alien', reason: 'Flamer marine is out of fuel' };
     }
 
-    return null;
+    return elimination;
   }
+
+  outcome?: string;
 
   private checkVictory(): boolean {
     const result = this.evaluateVictoryConditions();
     if (!result) return false;
     const winner = result.winner === 'marine' ? 'Marine' : 'Alien';
     const color = result.winner === 'marine' ? GREEN : RED;
-    this.onLog?.(`${winner} victory! ${result.reason}`, color);
+    this.outcome = winner + ' victory! ' + result.reason;
+    this.onLog?.(this.outcome, color);
     return true;
   }
 
@@ -238,17 +253,20 @@ export class BasicRules implements Rules {
         );
         if (!target) break;
         const blipType = target.type;
-        const existingAliens = this.board.tokens.filter(
-          (t) => t.type === 'alien',
-        ).length;
+        const existingAliens = this.supply.alienCount;
         const maxTotal = Math.min(
-          blipType === 'blip'
+          blipType === 'blip_1'
             ? 1
             : blipType === 'blip_2'
             ? 2
             : 3,
           22 - existingAliens,
         );
+        if (maxTotal <= 0) {
+          removeToken(this.board, target);
+          this.onChange?.(this.board);
+          continue;
+        }
         target.type = 'alien';
         const origin = { ...target.cells[0] };
         const hadDeact = hasDeactivatedToken(this.board, origin);
@@ -299,7 +317,7 @@ export class BasicRules implements Rules {
             this.onLog?.('Blip reveals additional alien; choose its orientation');
           }
           this.onLog?.('Alien player: orient the current alien or choose another action');
-          const choice = await orientAlien(
+          const choice = await chooseFacing(
             p2,
             current,
             extras,
@@ -339,60 +357,39 @@ export class BasicRules implements Rules {
         }
       }
     };
+    const supply = this.supply;
     const startAlienTurn = async () => {
-      if (this.alienTurnStarted) return;
+      if (!this.alienTurnStarted) supply.state.drawsLeft = this.turn === 1 ? 4 : 2;
       this.alienTurnStarted = true;
-      const reinforcements = this.turn === 1 ? 4 : 2;
-      if (reinforcements <= 0) {
-        return;
-      }
-      const reinforcementCount: number = reinforcements;
-      this.onLog?.(
-        `Alien player receives ${reinforcementCount} reinforcement blip${
-          reinforcementCount === 1 ? '' : 's'
-        }`,
-      );
-      for (let i = 0; i < reinforcements; i++) {
-        const candidates = getReinforcementCells(this.board);
-        if (candidates.length === 0) {
-          this.onLog?.('No valid lurk tokens available; reinforcement blip is forfeited');
-          continue;
-        }
-        this.emitStatus(undefined, 2);
-        const options = candidates.map((coord) => ({
-          type: 'action' as const,
-          action: 'deploy' as const,
-          coord,
-          apCost: 0,
-          apRemaining: 0,
-        }));
-        const choice = await p2.choose(options);
-        const chosenCoord = choice.coord
-          ? candidates.find((c) => sameCoord(c, choice.coord as Coord))
-          : undefined;
-        if (!chosenCoord) {
-          this.onLog?.('Invalid reinforcement selection; blip is forfeited');
-          continue;
-        }
-        if (!isReinforcementCellAvailable(this.board, chosenCoord)) {
-          this.onLog?.('Chosen lurk token is occupied; reinforcement blip is forfeited');
-          continue;
-        }
-        const blipType = chooseRandomBlipType();
-        const newBlip: TokenInstance = {
-          instanceId: `blip-${this.nextBlipId++}`,
-          type: blipType,
-          rot: 0,
-          cells: [{ ...chosenCoord }],
-        };
-        this.board.tokens.push(newBlip);
-        this.onChange?.(this.board);
-        this.onLog?.(
-          `${blipType} reinforcement placed at (${chosenCoord.x}, ${chosenCoord.y})`,
-        );
-        await checkInvoluntaryReveals();
-      }
       this.emitStatus(undefined, 2);
+      while (supply.state.drawsLeft > 0 && supply.possible) {
+        const type = supply.peek();
+        const direct = supply.flags.no_lurk;
+        const entries = supply.entries.filter(e => direct
+          ? canEnter(this.board, e, type, true)
+          : supply.at(e.instanceId).filter(isBlip).length < 3);
+        if (entries.length) {
+          const choice = await p2.choose(entries.map(e => ({
+            type: 'action', action: 'deploy', coord: e.cells[0], apCost: direct ? 1 : 0,
+            privateMessage: `Blip ${type.slice(-1)} · ${direct ? 'Enter now' : 'Choose a reserve'} · ${supply.state.drawsLeft} left including this draw`,
+          })));
+          const entry = entries.find(e => choice.coord && sameCoord(e.cells[0], choice.coord));
+          if (!entry) continue;
+          const unit = { instanceId: `blip-${this.nextBlipId++}`, type, rot: entry.rot, cells: [] };
+          if (direct) {
+            this.board.tokens.push({ ...unit, cells: [{ ...entry.cells[0] }], attrs: { enteredTurn: this.turn } });
+          } else {
+            supply.units.push({ ...unit, entryId: entry.instanceId, arrivalTurn: this.turn });
+          }
+          this.onLog?.(direct ? 'A blip enters play for 1 AP.' : 'A blip joins the reserve.');
+        } else {
+          this.onLog?.('No legal placement. Reinforcement discarded.');
+        }
+        supply.state.stack.pop();
+        supply.state.drawsLeft--;
+        this.onChange?.(this.board);
+      }
+      supply.state.drawsLeft = 0;
     };
     const startMarineTurn = async () => {
       const removed = clearMarineStatusTokens();
@@ -586,108 +583,111 @@ export class BasicRules implements Rules {
     };
     const performMarineDeployment = async () => {
       if (this.marineDeploymentDone) return;
-      const hasStartSpots = this.board.tokens.some((t) => t.type === 'start_marine');
-      const hasDropMarines = this.board.tokens.some(
-        (t) => isMarine(t) && hasTokenAt(this.board, 'drop_marine', t.cells[0]),
-      );
-      if (!hasStartSpots || !hasDropMarines) {
-        this.marineDeploymentDone = true;
-        return;
+      const starts = this.board.tokens.filter(t => /^start_marine_[1-4]$/.test(t.type));
+      const drops = new Map(this.board.tokens
+        .filter(t => /^drop_marine_[1-4]$/.test(t.type))
+        .map(t => [coordKey(t.cells[0]), t.type.slice(-1)] as const));
+      const waiting = new Map<TokenInstance, string>();
+      for (const marine of this.board.tokens.filter(isMarine)) {
+        const squad = drops.get(coordKey(marine.cells[0]));
+        if (squad) waiting.set(marine, squad);
       }
-      this.onLog?.('Marine deployment phase begins');
-      while (true) {
-        const availableMarines = this.board.tokens
-          .filter((t) => isMarine(t) && hasTokenAt(this.board, 'drop_marine', t.cells[0]))
-          .sort((a, b) => compareCoords(a.cells[0], b.cells[0]));
-        const availableStarts = this.board.tokens
-          .filter((t) => t.type === 'start_marine')
-          .filter(
-            (start) =>
-              !this.board.tokens.some(
-                (m) => isMarine(m) && m.cells.some((c) => sameCoord(c, start.cells[0])),
-              ),
-          )
-          .sort((a, b) => compareCoords(a.cells[0], b.cells[0]));
-        if (availableMarines.length === 0 || availableStarts.length === 0) {
+      const dispersed = new Set([...waiting.keys()].filter(m =>
+        !starts.some(start => start.type === 'start_marine_' + waiting.get(m))));
+      const pick = async (player: Player, action: 'activate' | 'move', coords: Coord[]) => {
+        const choice = await player.choose(coords.sort(compareCoords).map(coord => ({
+          type: 'action', action, coord: { ...coord }, apCost: 0, apRemaining: 0,
+          commandPointsRemaining: this.commandPoints,
+        })));
+        return choice.coord;
+      };
+      if (waiting.size) this.onLog?.('Marine deployment phase begins');
+      let side = 1;
+      while (waiting.size) {
+        const free = starts.filter(start => !this.board.tokens.some(t =>
+          isUnit(t) && sameCoord(t.cells[0], start.cells[0])));
+        const matches = (m: TokenInstance) =>
+          free.filter(t => t.type === 'start_marine_' + waiting.get(m));
+        const standard = [...waiting.keys()].filter(m => matches(m).length);
+        const scatter = standard.length === 0;
+        if (scatter && !dispersed.size) break;
+        const spaces = scatter ? dispersedSpaces(this.board, waiting) : [];
+        if (scatter && !spaces.length) {
+          this.board.tokens = this.board.tokens.filter(t => !dispersed.has(t));
+          this.onLog?.(`No rooms available. Forfeiting ${dispersed.size} undeployed marines.`);
+          this.onChange?.(this.board);
           break;
         }
-        this.emitStatus(undefined, 1);
-        const marineChoice = await p1.choose(
-          availableMarines.map((marine) => ({
-            type: 'action' as const,
-            action: 'activate' as const,
-            coord: { ...marine.cells[0] },
-            apCost: 0,
-            apRemaining: 0,
-            commandPointsRemaining: this.commandPoints,
-          })),
-        );
-        if (marineChoice.action !== 'activate' || !marineChoice.coord) {
-          continue;
+        const player = side === 1 ? p1 : p2;
+        this.emitStatus(undefined, side);
+        if (scatter) this.onLog?.(`${side === 1 ? 'Marine' : 'Alien'} player: choose a marine and a room cell.`);
+        const eligible = scatter ? [...dispersed] : standard;
+        const source = await pick(player, 'activate', eligible.map(m => m.cells[0]));
+        const marine = source && eligible.find(m => sameCoord(m.cells[0], source));
+        if (!marine) continue;
+        const spots = matches(marine);
+        const destinations = scatter ? spaces : spots.map(t => t.cells[0]);
+        const target = await pick(player, 'move', destinations);
+        if (!target || !destinations.some(c => sameCoord(c, target))) continue;
+        marine.cells = [{ ...target }];
+        waiting.delete(marine);
+        dispersed.delete(marine);
+        this.overwatchHistory.delete(marine.instanceId);
+        this.board.tokens = this.board.tokens.filter(t =>
+          !(t.type === 'deactivated' && t.cells.some(c => sameCoord(c, target))));
+        if (scatter) {
+          this.onChange?.(this.board);
+          this.onLog?.('Turn the marine freely, then choose Pass to confirm its facing.');
+          await chooseFacing(player, marine, [
+            { type: 'action', action: 'pass', apCost: 0, apRemaining: 0 },
+          ], this.board, this.onChange);
+          side = 3 - side;
+        } else {
+          marine.rot = spots.find(t => sameCoord(t.cells[0], target))!.rot;
         }
-        const chosenMarine = availableMarines.find((m) =>
-          sameCoord(m.cells[0], marineChoice.coord as Coord),
-        );
-        if (!chosenMarine) {
-          continue;
-        }
-        const startChoice = await p1.choose(
-          availableStarts.map((spot) => ({
-            type: 'action' as const,
-            action: 'move' as const,
-            coord: { ...spot.cells[0] },
-            apCost: 0,
-            apRemaining: 0,
-            commandPointsRemaining: this.commandPoints,
-          })),
-        );
-        if (startChoice.action !== 'move' || !startChoice.coord) {
-          continue;
-        }
-        const targetSpot = availableStarts.find((spot) =>
-          sameCoord(spot.cells[0], startChoice.coord as Coord),
-        );
-        if (!targetSpot) {
-          continue;
-        }
-        const targetCoord = { ...targetSpot.cells[0] };
-        chosenMarine.cells = [targetCoord];
-        chosenMarine.rot = targetSpot.rot as Rotation;
-        this.overwatchHistory.delete(chosenMarine.instanceId);
-        this.board.tokens = this.board.tokens.filter(
-          (t) =>
-            !(
-              t.type === 'deactivated' &&
-              t.cells.length > 0 &&
-              sameCoord(t.cells[0], targetCoord)
-            ),
-        );
         this.onChange?.(this.board);
-        this.emitStatus(undefined, 1);
-        this.onLog?.(
-          `${chosenMarine.type} deploys to (${targetCoord.x}, ${targetCoord.y}) facing ${targetSpot.rot}°`,
-        );
+        this.onLog?.(`${marine.type} deploys to (${target.x}, ${target.y}) facing ${marine.rot}°`);
         await checkInvoluntaryReveals();
       }
+      this.emitStatus(undefined, 1);
       this.marineDeploymentDone = true;
       this.onLog?.('Marine deployment phase complete');
     };
     if (this.activePlayer === 1) {
       await performMarineDeployment();
+      if (this.checkVictory()) return;
       await startMarineTurn();
     } else {
       await startAlienTurn();
     }
     this.emitStatus();
     this.onLog?.(`Player ${this.activePlayer} begins turn ${this.turn}`);
+    let lurking = supply.units.find(u => u.instanceId === supply.state.activeId);
+    active = this.board.tokens.find(t => t.instanceId === supply.state.activeId) ?? null;
+    apRemaining = supply.state.remainingAP ?? 0;
+    if (active || lurking) this.emitStatus(lurking ? 6 : apRemaining);
+    const orientReserves = async () => {
+      const queue = supply.state.orienting;
+      while (queue?.length) {
+        const alien = supply.units.find(u => u.instanceId === queue[0]);
+        if (alien) await chooseFacing(p2, alien, [
+          { type: 'action', action: 'done', unitId: alien.instanceId },
+        ], this.board, this.onChange);
+        queue.shift();
+      }
+    };
+    await orientReserves();
+    let pending: Choice | undefined;
+    const reserveChoices = (): Choice[] => supply.units
+      .filter(u => !u.deactivated && u !== lurking)
+      .map(u => ({ type: 'action', action: 'activate', unitId: u.instanceId, apRemaining: 6 }));
+    const startingAp = (t: TokenInstance) =>
+      isBlip(t) && t.attrs?.enteredTurn === this.turn ? 5 : initialAp(t);
     mainLoop: while (true) {
       const tokens = this.board.tokens.filter((t) =>
         currentSide === 'marine' ? isMarine(t) : t.type === 'alien' || isBlip(t),
       );
-      if (tokens.length === 0) {
-        if (this.checkVictory()) return;
-        return;
-      }
+      if (this.checkVictory()) return;
       if (!active || !tokens.includes(active) || hasDeactivatedToken(this.board, active.cells[0])) {
         active = null;
         apRemaining = 0;
@@ -708,9 +708,8 @@ export class BasicRules implements Rules {
         return false;
       });
 
-      const entryMoveTargets = new Set<string>();
       const actionChoices: Choice[] = [
-        { type: 'action', action: 'pass', apCost: 0, apRemaining },
+        { type: 'action', action: 'pass', apCost: 0, apRemaining: lurking ? 6 : apRemaining },
       ];
       if (active) {
         const moves = getMoveOptions(this.board, active);
@@ -723,25 +722,6 @@ export class BasicRules implements Rules {
               apCost: mv.cost,
               apRemaining,
             });
-          }
-        }
-        if ((isBlip(active) || active.type === 'alien') && apRemaining >= 1) {
-          const entryTarget = getEntryMoveTarget(this.board, active.cells[0]);
-          if (entryTarget) {
-            const key = coordKey(entryTarget);
-            entryMoveTargets.add(key);
-            const alreadyOffered = actionChoices.some(
-              (opt) => opt.action === 'move' && opt.coord && sameCoord(opt.coord, entryTarget),
-            );
-            if (!alreadyOffered) {
-              actionChoices.push({
-                type: 'action',
-                action: 'move',
-                coord: entryTarget,
-                apCost: 1,
-                apRemaining,
-              });
-            }
           }
         }
         for (const cell of forwardAndDiagonalCells(
@@ -873,7 +853,7 @@ export class BasicRules implements Rules {
       if (
         isBlip(active) &&
         apRemaining >= 6 &&
-        this.board.tokens.filter((t) => t.type === 'alien').length < 22
+        supply.alienCount < 22
       ) {
           actionChoices.push({
             type: 'action',
@@ -889,7 +869,7 @@ export class BasicRules implements Rules {
               isMarine(t) &&
               hasDeactivatedToken(this.board, t.cells[0])
                 ? 0
-                : initialAp(t);
+                : startingAp(t);
             actionChoices.push({
               type: 'action',
               action: 'activate',
@@ -906,7 +886,7 @@ export class BasicRules implements Rules {
             isMarine(t) &&
             hasDeactivatedToken(this.board, t.cells[0])
               ? 0
-              : initialAp(t);
+              : startingAp(t);
           actionChoices.push({
             type: 'action',
             action: 'activate',
@@ -923,7 +903,73 @@ export class BasicRules implements Rules {
         }
       }
 
-      const action = await currentPlayer.choose(actionChoices);
+      if (currentSide === 'alien') {
+        actionChoices[0].unitId = lurking?.instanceId;
+        if (active && isBlip(active)) actionChoices[0].privateMessage = 'Active blip · ' + active.type.slice(-1);
+        actionChoices.push(...reserveChoices());
+        if (lurking) {
+          const gate = supply.entries.find(t => t.instanceId === lurking?.entryId);
+          if (gate && canEnter(this.board, gate, lurking.type, lurking.arrivalTurn === this.turn)) {
+            actionChoices.push({ type: 'action', action: 'entry', coord: gate.cells[0],
+              unitId: lurking.instanceId, apCost: 1, apRemaining: 6 });
+          }
+          if (isBlip(lurking)) actionChoices.push({ type: 'action', action: 'reveal',
+            unitId: lurking.instanceId, apCost: 6, apRemaining: 6 });
+        }
+      }
+      supply.state.activeId = lurking?.instanceId ?? active?.instanceId;
+      supply.state.remainingAP = lurking ? 6 : apRemaining;
+      const action: Choice = pending ?? (!lurking && !active && actionChoices.length === 1
+        ? actionChoices[0] : await currentPlayer.choose(actionChoices));
+      pending = undefined;
+      if (lurking && action.action === 'entry') {
+        const destination = actionChoices.find(o => o.action === 'entry')?.coord;
+        if (!destination) continue;
+        const { entryId, arrivalTurn, deactivated, ...unit } = lurking;
+        supply.remove(lurking);
+        lurking = undefined;
+        active = { ...unit, cells: [{ ...destination }] };
+        this.board.tokens.push(active);
+        apRemaining = 5;
+        lastMove = false;
+        lastAction = null;
+        lastTurnWasFree = false;
+        this.onChange?.(this.board);
+        this.emitStatus(apRemaining);
+        this.onLog?.('Entry costs 1 AP.');
+        await afterAlienAction();
+        continue;
+      }
+      if (lurking && action.action === 'reveal') {
+        const entryId: string = lurking.entryId;
+        const value = Number(lurking.type.slice(-1));
+        const count = Math.max(0, Math.min(value, 22 - supply.alienCount,
+          3 - supply.at(entryId).filter(t => t.type === 'alien').length));
+        if (count < value) {
+          const privateMessage = 'Place ' + count + ' and forfeit ' + (value - count) + ' alien(s)?';
+          const decision = await p2.choose([
+            { type: 'action', action: 'cancel', privateMessage },
+            { type: 'action', action: 'confirm', privateMessage },
+          ]);
+          if (decision.action !== 'confirm') continue;
+        }
+        const rot = lurking.rot;
+        supply.remove(lurking);
+        lurking = undefined;
+        apRemaining = 0;
+        this.emitStatus();
+        supply.state.activeId = undefined;
+        supply.state.orienting = [];
+        for (let i = 0; i < count; i++) {
+          const alien: ReserveUnit = { instanceId: 'alien-' + this.nextAlienId++, type: 'alien',
+            entryId, cells: [], arrivalTurn: this.turn, rot };
+          supply.units.push(alien);
+          supply.state.orienting.push(alien.instanceId);
+        }
+        this.onChange?.(this.board);
+        await orientReserves();
+        continue;
+      }
       const actionType = action.action as string;
       const statusTokensRemoved =
         active && isMarine(active) && actionType !== 'unjam'
@@ -936,9 +982,6 @@ export class BasicRules implements Rules {
         case 'move':
           if (active && action.coord && typeof action.apCost === 'number') {
             const fromCoord = { ...active.cells[0] };
-            const isEntryMove =
-              (isBlip(active) || active.type === 'alien') &&
-              entryMoveTargets.has(coordKey(action.coord));
             const originHasFlame = hasFlameToken(this.board, fromCoord);
             const targetHasFlame = hasFlameToken(this.board, action.coord);
             if (!originHasFlame && targetHasFlame) {
@@ -949,28 +992,22 @@ export class BasicRules implements Rules {
             let destroyedByFlames = false;
             if (originHasFlame && targetHasFlame) {
               this.onLog?.(
-                `${active.type} attempts to move through flames; needs 1 to survive`,
+                `${isBlip(active) ? 'blip' : active.type} attempts to move through flames; needs 1 to survive`,
               );
               const roll = rollDice(1);
               this.onLog?.(`Roll: ${formatRolls(roll)}`);
               if (roll[0] >= 2) {
-                this.onLog?.(`${active.type} is destroyed moving through flames`);
+                this.onLog?.(`${isBlip(active) ? 'blip' : active.type} is destroyed moving through flames`);
                 if (isMarine(active)) {
                   this.overwatchHistory.delete(active.instanceId);
                 }
                 removeToken(this.board, active);
                 destroyedByFlames = true;
               } else {
-                this.onLog?.(`${active.type} survives the flames`);
+                this.onLog?.(`${isBlip(active) ? 'blip' : active.type} survives the flames`);
               }
             }
             if (!destroyedByFlames) {
-              if (isEntryMove) {
-                const entryActor = isBlip(active) ? 'Blip' : 'Alien';
-                this.onLog?.(
-                  `${entryActor} uses entry action to move to (${action.coord.x}, ${action.coord.y})`,
-                );
-              }
               moveToken(active, action.coord);
               this.moveJamTokens(fromCoord, action.coord);
               lastMove = true;
@@ -1122,6 +1159,11 @@ export class BasicRules implements Rules {
                       boardChanged = true;
                     }
                   }
+                  if (newFlameCells.some(c => hasTokenAt(this.board, 'objective', c))) {
+                    this.onChange?.(this.board);
+                    this.checkVictory();
+                    return;
+                  }
                   for (const cell of newFlameCells) {
                     const victims = this.board.tokens.filter(
                       (t) =>
@@ -1130,12 +1172,12 @@ export class BasicRules implements Rules {
                     );
                     for (const victim of victims) {
                       this.onLog?.(
-                        `Flamer attack on ${victim.type} in (${cell.x}, ${cell.y}); needs 2+`,
+                        `Flamer attack on ${isBlip(victim) ? 'blip' : victim.type} in (${cell.x}, ${cell.y}); needs 2+`,
                       );
                       const roll = rollDice(1);
                       this.onLog?.(`Roll: ${formatRolls(roll)}`);
                       if (roll[0] >= 2) {
-                        this.onLog?.(`${victim.type} is destroyed by flames`);
+                        this.onLog?.(`${isBlip(victim) ? 'blip' : victim.type} is destroyed by flames`);
                         if (isMarine(victim)) {
                           this.overwatchHistory.delete(victim.instanceId);
                         }
@@ -1143,7 +1185,7 @@ export class BasicRules implements Rules {
                         boardChanged = true;
                         removedTokens = true;
                       } else {
-                        this.onLog?.(`${victim.type} survives the flames`);
+                        this.onLog?.(`${isBlip(victim) ? 'blip' : victim.type} survives the flames`);
                       }
                     }
                   }
@@ -1505,11 +1547,9 @@ export class BasicRules implements Rules {
             lastTurnWasFree = false;
             apRemaining -= action.apCost;
             const blipType = active.type;
-            const existingAliens = this.board.tokens.filter(
-              (t) => t.type === 'alien',
-            ).length;
+            const existingAliens = this.supply.alienCount;
             const maxTotal = Math.min(
-              blipType === 'blip'
+              blipType === 'blip_1'
                 ? 1
                 : blipType === 'blip_2'
                 ? 2
@@ -1551,6 +1591,7 @@ export class BasicRules implements Rules {
                 );
               }
               if (remaining === 0 || deployCells.length === 0) {
+                extras.push(...reserveChoices());
                 // allow activating allies or passing only when no more aliens can be deployed
                 const avail = this.board.tokens.filter(
                   (t) =>
@@ -1565,7 +1606,7 @@ export class BasicRules implements Rules {
                     action: 'activate' as const,
                     coord: t.cells[0],
                     apCost: 0,
-                    apRemaining: initialAp(t),
+                    apRemaining: startingAp(t),
                   });
                 }
                 extras.push({
@@ -1578,7 +1619,7 @@ export class BasicRules implements Rules {
               this.onLog?.(
                 'Alien player: orient the current alien or choose another action',
               );
-              const choice = await orientAlien(
+              const choice = await chooseFacing(
                 currentPlayer,
                 current,
                 extras,
@@ -1600,44 +1641,9 @@ export class BasicRules implements Rules {
                 remaining--;
                 continue;
               }
-              if (choice.action === 'activate' && choice.coord) {
-                const target = this.board.tokens.find(
-                  (t) =>
-                    (currentSide === 'marine'
-                      ? isMarine(t)
-                      : t.type === 'alien' || isBlip(t)) &&
-                    sameCoord(t.cells[0], choice.coord!),
-                );
-                if (target) {
-                  active = target;
-                  apRemaining = initialAp(target);
-                  lastMove = false;
-                  this.emitStatus(apRemaining);
-                  this.onLog?.(
-                    `Player ${this.activePlayer} activated ${target.type} at (${choice.coord.x}, ${choice.coord.y})`,
-                  );
-                }
-                continue mainLoop;
-              }
-              if (choice.action === 'pass') {
-                if (this.board.tokens.some((t) => t.type === 'deactivated')) {
-                  this.board.tokens = this.board.tokens.filter(
-                    (t) => t.type !== 'deactivated',
-                  );
-                  this.onChange?.(this.board);
-                }
-                this.activePlayer = this.activePlayer === 1 ? 2 : 1;
-                if (this.activePlayer === 1) {
-                  this.turn++;
-                  await startMarineTurn();
-                }
-                currentPlayer = currentPlayer === p1 ? p2 : p1;
-                currentSide = currentSide === 'marine' ? 'alien' : 'marine';
+              if (choice.action === 'activate' || choice.action === 'pass') {
                 active = null;
-                apRemaining = 0;
-                lastMove = false;
-                this.emitStatus();
-                this.onLog?.(`Player ${this.activePlayer} begins turn ${this.turn}`);
+                pending = choice;
                 continue mainLoop;
               }
               break;
@@ -1651,7 +1657,8 @@ export class BasicRules implements Rules {
           }
           break;
         case 'activate': {
-          const target = tokens.find(
+          const reserved = supply.units.find(u => u.instanceId === action.unitId && !u.deactivated);
+          const target = reserved ?? tokens.find(
             (t) => action.coord && sameCoord(t.cells[0], action.coord),
           );
           if (target) {
@@ -1666,6 +1673,14 @@ export class BasicRules implements Rules {
                 });
                 this.onChange?.(this.board);
               }
+            }
+            if (lurking) lurking.deactivated = true;
+            lurking = reserved;
+            if (reserved) {
+              active = null;
+              this.emitStatus(6);
+              this.onChange?.(this.board);
+              break;
             }
             active = target;
             const hadDeact = hasDeactivatedToken(this.board, target.cells[0]);
@@ -1682,14 +1697,14 @@ export class BasicRules implements Rules {
             apRemaining =
               hadDeact && currentSide === 'marine' && isMarine(target)
                 ? 0
-                : initialAp(target);
+                : startingAp(target);
             lastMove = false;
             lastAction = null;
             lastShotTargetId = null;
             lastTurnWasFree = false;
             this.emitStatus(apRemaining);
             this.onLog?.(
-              `Player ${this.activePlayer} activated ${target.type} at (${target.cells[0].x}, ${target.cells[0].y})`,
+              `Player ${this.activePlayer} activated ${isBlip(target) ? 'blip' : target.type} at (${target.cells[0].x}, ${target.cells[0].y})`,
             );
           }
           break;
@@ -1717,6 +1732,10 @@ export class BasicRules implements Rules {
           break;
         }
         case 'pass': {
+          supply.state.activeId = undefined;
+          supply.state.remainingAP = undefined;
+          lurking = undefined;
+          for (const unit of supply.units) unit.deactivated = false;
           if (this.board.tokens.some((t) => t.type === 'deactivated')) {
             this.board.tokens = this.board.tokens.filter(
               (t) => t.type !== 'deactivated',
@@ -1947,7 +1966,25 @@ function isWithinBoard(board: BoardState, coord: Coord): boolean {
   return coord.x >= 0 && coord.y >= 0 && coord.x < board.size && coord.y < board.size;
 }
 
-async function orientAlien(
+function dispersedSpaces(board: BoardState, waiting: Map<TokenInstance, string>): Coord[] {
+  const rooms = new Set(board.segments.filter(s => /room/i.test(s.type)).map(s => s.instanceId));
+  const indices = getBoardIndices(board);
+  if (!indices) throw new Error('Dispersed deployment requires the board segment index');
+  for (const marine of board.tokens.filter(isMarine)) {
+    if (waiting.has(marine)) continue;
+    const cell = indices.segCells.get(coordKey(marine.cells[0]));
+    if (cell) rooms.delete(cell.instanceId);
+  }
+  const spaces: Coord[] = [];
+  for (const [key, cell] of indices.segCells) {
+    if (!rooms.has(cell.instanceId) || cell.cellType !== 1) continue;
+    const coord = coordFromKey(key);
+    if (canMoveTo(board, coord) && !hasFlameToken(board, coord)) spaces.push(coord);
+  }
+  return spaces;
+}
+
+async function chooseFacing(
   player: Player,
   token: TokenInstance,
   extras: Choice[],
@@ -1963,6 +2000,7 @@ async function orientAlien(
         type: 'action',
         action: 'turnLeft',
         coord: token.cells[0],
+        unitId: token.cells.length ? undefined : token.instanceId,
         apCost: 0,
         apRemaining,
       },
@@ -1970,6 +2008,7 @@ async function orientAlien(
         type: 'action',
         action: 'turnRight',
         coord: token.cells[0],
+        unitId: token.cells.length ? undefined : token.instanceId,
         apCost: 0,
         apRemaining,
       },
@@ -2040,54 +2079,17 @@ export function getMoveOptions(board: BoardState, token: TokenInstance): { coord
   return res;
 }
 
-function getEntryMoveTarget(board: BoardState, origin: Coord): Coord | null {
-  if (!hasTokenAt(board, 'lurk', origin)) {
-    return null;
-  }
-  let best: { coord: Coord; distance: number } | null = null;
-  for (const token of board.tokens) {
-    if (token.type !== 'alien_entry') continue;
-    for (const cell of token.cells) {
-      if (sameCoord(cell, origin)) continue;
-      if (!isEntryCellAvailable(board, cell)) continue;
-      const distance = chebyshevDistance(origin, cell);
-      if (
-        !best ||
-        distance < best.distance ||
-        (distance === best.distance && compareCoords(cell, best.coord) < 0)
-      ) {
-        best = { coord: { ...cell }, distance };
-      }
-    }
-  }
-  return best ? best.coord : null;
-}
-
-function getReinforcementCells(board: BoardState): Coord[] {
-  const coords: Coord[] = [];
-  for (const token of board.tokens) {
-    if (token.type !== 'lurk') continue;
-    for (const cell of token.cells) {
-      if (!isReinforcementCellAvailable(board, cell)) continue;
-      if (coords.some((c) => sameCoord(c, cell))) continue;
-      coords.push({ ...cell });
-    }
-  }
-  return coords.sort(compareCoords);
-}
-
-function isReinforcementCellAvailable(board: BoardState, coord: Coord): boolean {
-  if (!hasTokenAt(board, 'lurk', coord)) return false;
-  return !board.tokens.some(
-    (t) => blocksMovement(t) && t.cells.some((c) => sameCoord(c, coord)),
-  );
-}
-
-function isEntryCellAvailable(board: BoardState, coord: Coord): boolean {
-  if (!hasTokenAt(board, 'alien_entry', coord)) return false;
-  return !board.tokens.some(
-    (t) => blocksMovement(t) && t.cells.some((c) => sameCoord(c, coord)),
-  );
+export function canEnter(board: BoardState, entry: TokenInstance, type: string, fresh: boolean) {
+  const dest = entry.cells[0];
+  if (!canMoveTo(board, dest) || hasFlameToken(board, dest)) return false;
+  if (type === 'alien') return true;
+  return !board.tokens.some(m => {
+    if (!isMarine(m)) return false;
+    const from = m.cells[0];
+    return chebyshevDistance(from, dest) <= 1 ||
+      (fresh && Math.abs(from.x - dest.x) + Math.abs(from.y - dest.y) <= 6) ||
+      marineHasLineOfSight(board, m, dest);
+  });
 }
 
 function getDeployCells(
@@ -2178,7 +2180,7 @@ function rightCell(cell: Coord, rot: Rotation): Coord {
 }
 
 function isBlip(t: { type: string }): boolean {
-  return t.type.startsWith('blip');
+  return /^blip_[1-3]$/.test(t.type);
 }
 
 function isMarine(t: { type: string }): boolean {
@@ -2274,12 +2276,7 @@ function rollDice(n: number): number[] {
   return res.sort((a, b) => b - a);
 }
 
-function chooseRandomBlipType(): 'blip' | 'blip_2' | 'blip_3' {
-  const roll = Math.floor(Math.random() * 22) + 1;
-  if (roll <= 9) return 'blip';
-  if (roll <= 13) return 'blip_2';
-  return 'blip_3';
-}
+
 
 function rotationTowards(from: Coord, to: Coord): Rotation {
   if (to.x === from.x && to.y === from.y + 1) return 0;

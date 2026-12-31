@@ -8,7 +8,7 @@ test('choose highlights activation options for different token types', async () 
     segments: [],
     tokens: [
       { id: 'a', type: 'alien', facing: 'north', cells: [{ x: 0, y: 0 }] },
-      { id: 'b', type: 'blip', facing: 'north', cells: [{ x: 1, y: 0 }] },
+      { id: 'b', type: 'blip_1', facing: 'north', cells: [{ x: 1, y: 0 }] },
     ],
   };
 

@@ -55,6 +55,13 @@ export class EditorCore {
     | { kind: 'token'; original: Token; anchor: Cell };
   private _ui: EditorState = { selected: null, ghost: null, cell: null };
   private missionName: string;
+  flags = { no_blip_2s: false, finite_aliens: false, no_lurk: false };
+
+  private loadFlags(rules?: Record<string, unknown>) {
+    for (const key of Object.keys(this.flags) as (keyof typeof this.flags)[]) {
+      this.flags[key] = rules?.[key] === true;
+    }
+  }
 
   constructor(private api: BoardStateAPI, private state: BoardState) {
     this.missionName = state.missionName || 'Unnamed Mission';
@@ -218,6 +225,13 @@ export class EditorCore {
   placeGhost(): { ok: true } | { ok: false; error: string } {
     const g = this._ui.ghost;
     if (!g || !g.cell) return { ok: false, error: 'no-ghost' };
+    if (g.kind === 'token' && g.id === 'alien_entry') {
+      const dest = g.cell;
+      if (this.api.getCellType(this.state, dest) !== 1 ||
+          this.state.tokens.some(t => t.cells.some((c: Cell) => c.x === dest.x && c.y === dest.y))) {
+        return { ok: false, error: 'An alien entry needs an empty floor cell.' };
+      }
+    }
     try {
       if (this.move) {
         if (this.move.kind === 'segment') {
@@ -302,12 +316,14 @@ export class EditorCore {
   }
 
   clearBoard(): void {
+    this.loadFlags();
     this.clearSelection();
     this.api.importBoardText(this.state, '');
     this.setMissionName('Unnamed Mission');
   }
 
   newMission(name: string, size: number, segLibText: string, tokenLibText: string): void {
+    this.loadFlags();
     this.clearSelection();
     this.state = this.api.newBoard(size, segLibText, tokenLibText);
     this.setMissionName(name || 'Unnamed Mission');
@@ -317,7 +333,8 @@ export class EditorCore {
     this.clearSelection();
     const m = text.match(/^mission:\s*(.+)$/m);
     this.setMissionName(m ? m[1].trim() : 'Unnamed Mission');
-    this.api.importBoardText(this.state, text);
+    const mission = this.api.importBoardText(this.state, text);
+    this.loadFlags(mission?.rules);
   }
 
   saveMission(name = this.missionName): string {
@@ -328,6 +345,7 @@ export class EditorCore {
       const key = this.move.kind === 'token' ? 'tokens' : 'segments';
       snapshot = { ...this.state, [key]: [...this.state[key], this.move.original] };
     }
-    return this.api.exportBoardText(snapshot, this.missionName);
+    const rules = Object.fromEntries(Object.entries(this.flags).filter(([, on]) => on));
+    return this.api.exportBoardText(snapshot, this.missionName, { rules });
   }
 }

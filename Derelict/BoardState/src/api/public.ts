@@ -24,6 +24,11 @@ export function importBoardText(state: BoardState, text: string) {
 export function importPlayableMission(state: BoardState, text: string) {
   const mission = parseMission(text);
   if (mission.size === 40) mission.size = DEFAULT_BOARD_SIZE;
+  mission.tokens = mission.tokens.filter(t => t.type !== 'lurk');
+  // Missions authored before squads had a single unnumbered deployment group.
+  for (const token of mission.tokens) {
+    if (token.type === 'blip' || /^(drop|start)_marine$/.test(token.type)) token.type += '_1';
+  }
   return applyMission(state, mission);
 }
 
