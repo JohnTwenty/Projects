@@ -30,10 +30,9 @@ export function showReserves(container: HTMLElement, rect: CellRect, groups: Ent
     const bar = document.createElement('div');
     bar.className = 'reserve-notice';
     if (prompt) bar.textContent = prompt;
-    else if (done) bar.textContent = 'Turn this alien left or right, then confirm.';
+    else if (done) bar.textContent = 'Turn this alien left or right, then choose Confirm Facing (N).';
     else bar.textContent = entry ? 'Entry available' : 'Entry blocked';
     if (entry) bar.append(button('Enter · 1 AP', () => choose(entry)));
-    if (done) bar.append(button('Confirm facing', () => choose(done)));
     mount(side, bar);
   }
   let panel: HTMLElement | undefined;

@@ -127,6 +127,8 @@ Show blip values only to the alien player. Indicate which counters have already 
 
 ## Activation
 
+**Pass (P)** always ends the current turn. During free orientation, including dispersed deployment and reserve conversion, **Confirm Facing (N)** takes the place of **Activate Ally**. Confirming a facing costs no AP and resumes play without ending the turn.
+
 The current player may activate an eligible unit they control or pass the turn. Select a unit on the board by its cell. The alien player may also select a lurking unit from an [entry reserve](#entry-reserves). Track activation and deactivation individually for each lurking unit. Deactivating one never deactivates its reserve mates or the occupant of the entry cell.
 
 On the board, alien or blip tokens with a 'deactivated' token in the same cell may not be activated.  Marines with a deactivated token may be activated if the marine player has more than one command point remaining.
@@ -251,7 +253,7 @@ If there is a third alien to be placed, the adjacent cells meeting the above pla
 
 Immediately after each alien is placed in this way, the alien player may turn that alien left or right any number of times at no AP cost before proceeding, allowing each deployed alien to be oriented as desired.
 As long as there are remaining aliens to place and at least one eligible cell, the alien player must deploy another alien.
-Only when no further aliens can be deployed are the choices to activate any not yet activated allies or to pass the turn offered.
+After the last placement, select an eligible ally directly or choose **Confirm Facing (N)** to return to normal activation choices.
 
 ## Involuntary Conversion of Blips
 
@@ -268,10 +270,10 @@ the set of marines M who can see this cell must be determined.  Then, the set of
 
 As with voluntary conversions, the regular "blip_1" token transforms into a single alien, "blip_2" transforms into two aliens, and "blip_3" transforms into three aliens.
 First, the blip is immediately replaced with an alien.  If the blip's cell had a deactivated token, this token stays in place to mark the placed alien as also being deactivated.
-Immediately after the alien is placed, the alien player may turn that alien left or right any number of times at no AP cost before proceeding, allowing the deployed alien to be oriented as desired.  The alien player also receives a "pass" option to indicate that the turning of the alien has concluded.
+Immediately after the alien is placed, the alien player may turn that alien left or right any number of times at no AP cost before proceeding, allowing the deployed alien to be oriented as desired.
 The additional one or two aliens may be placed in any empty cell adjacent to the first alien.  (Whether or not they can be seen by any marine is irrelevant here.)  The cell to place them in is chosen by the marine player irrespective of which player's turn the involuntary reveal happens in.
 If the first alien placed received a deactivated token, the additional placed aliens also receive a deactivated token.  Each time the marine player choses a cell to place an additional alien, the alien player may turn that alien left or right any number of times at no AP cost before proceeding, 
-allowing each deployed alien to be oriented as desired.  The alien player also receives a "pass" option to indicate that the turning of the alien has concluded.
+allowing each deployed alien to be oriented as desired.  Use **Confirm Facing (N)** to finish orientation when no further aliens can be placed.
 If there are insufficient cells meeting this condition for placement, the additional aliens that cannot be placed are forfeited. Aliens are also forfeited if placing them would increase the total number of revealed aliens on the board and in all reserves above 22.
 
 When the involuntary reveal(s) are complete, the game continues from where it left off.

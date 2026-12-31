@@ -419,3 +419,31 @@ test('binary action choice uses modal dialog', async () => {
   globalThis.document = origDoc;
 });
 
+
+test('Activate Ally confirms facing while Pass is disabled, then resumes normal behavior', async t => {
+  const original = globalThis.document;
+  t.after(() => { globalThis.document = original; });
+  globalThis.document = new EventTarget();
+  const buttons = new Proxy({}, {
+    get(target, key) {
+      return target[key] ??= Object.assign(new EventTarget(), {
+        style: {}, classList: { remove() {}, toggle() {} },
+      });
+    },
+  });
+  const game = new Game({tokens: []}, {}, {}, {}, {}, {container: new EventTarget(), buttons});
+  const done = {type: 'action', action: 'done'};
+  const result = game.choose([done, {type: 'action', action: 'turnLeft'}]);
+  assert.equal(buttons.activate.textContent, 'Confirm Facing (N)');
+  assert.equal(buttons.activate.disabled, false);
+  assert.equal(buttons.pass.disabled, true);
+  buttons.pass.dispatchEvent(new Event('click'));
+  buttons.activate.dispatchEvent(new Event('click'));
+  assert.equal(await result, done);
+  const pass = {type: 'action', action: 'pass'};
+  const next = game.choose([pass]);
+  assert.equal(buttons.activate.textContent, 'Activate Ally (N)');
+  assert.equal(buttons.pass.disabled, false);
+  buttons.pass.dispatchEvent(new Event('click'));
+  assert.equal(await next, pass);
+});

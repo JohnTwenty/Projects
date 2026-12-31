@@ -1284,7 +1284,7 @@ for (const blipType of ['blip_1', 'blip_2', 'blip_3']) {
           cell: { ...t.cells[0] },
         }));
         board.tokens = [];
-        return options.find((o) => o.action === 'pass');
+        return options.find((o) => o.action === 'done');
       }
       return options[0];
     },
@@ -1335,7 +1335,7 @@ for (const blipType of ['blip_1', 'blip_2', 'blip_3']) {
         if (calls === 5) {
           secondOpts = options;
           board.tokens = [];
-          return options.find((o) => o.action === 'pass');
+          return options.find((o) => o.action === 'done');
         }
         return options[0];
       },
@@ -1350,7 +1350,8 @@ for (const blipType of ['blip_1', 'blip_2', 'blip_3']) {
     assert.ok(afterTurnOpts.some((o) => o.action === 'turnRight'));
     assert.ok(!afterTurnOpts.some((o) => o.action === 'pass'));
     assert.ok(secondOpts.some((o) => o.action === 'turnLeft'));
-    assert.ok(secondOpts.some((o) => o.action === 'pass'));
+    assert.ok(secondOpts.some((o) => o.action === 'done'));
+    assert.ok(!secondOpts.some((o) => o.action === 'pass'));
   });
 
   test('blip reveal forfeits extra aliens when no space', async () => {
@@ -1384,7 +1385,7 @@ for (const blipType of ['blip_1', 'blip_2', 'blip_3']) {
         if (calls === 4) {
           finalOpts = options;
           board.tokens = [];
-          return options.find((o) => o.action === 'pass');
+          return options.find((o) => o.action === 'done');
         }
         return options[0];
       },
@@ -1392,7 +1393,8 @@ for (const blipType of ['blip_1', 'blip_2', 'blip_3']) {
 
     await rules.runGame(p1, p2);
 
-    assert.ok(finalOpts.some((o) => o.action === 'pass'));
+    assert.ok(finalOpts.some((o) => o.action === 'done'));
+    assert.ok(!finalOpts.some((o) => o.action === 'pass'));
     assert.ok(!finalOpts.some((o) => o.action === 'deploy'));
   });
 
@@ -1713,8 +1715,8 @@ test('dispersed squads alternate across rooms after regular deployment and forfe
   };
   const steps = [
     [1, 'activate', [8]], [1, 'move', [0]],
-    [1, 'activate', [9,10,11]], [1, 'move', [2,3,4]], [1, 'turnLeft'], [1, 'pass'],
-    [2, 'activate', [10,11]], [2, 'move', [4]], [2, 'turnRight'], [2, 'pass'],
+    [1, 'activate', [9,10,11]], [1, 'move', [2,3,4]], [1, 'turnLeft'], [1, 'done'],
+    [2, 'activate', [10,11]], [2, 'move', [4]], [2, 'turnRight'], [2, 'done'],
   ];
   const player = side => ({
     async choose(options) {
@@ -1731,4 +1733,29 @@ test('dispersed squads alternate across rooms after regular deployment and forfe
   assert.equal(steps.length, 0);
   assert.deepEqual(board.tokens.filter(t => t.type === 'marine').map(t => [t.cells[0].x, t.rot]),
     [[0, 0], [2, 270], [4, 90]]);
+});
+
+test('confirming a forced reveal returns control to the active marine without passing', async () => {
+  const board = {
+    size: 6, segments: [], tokens: [
+      { instanceId: 'm', type: 'marine', rot: 0, cells: [{ x: 1, y: 1 }] },
+      { instanceId: 'b', type: 'blip_1', rot: 0, cells: [{ x: 4, y: 1 }] },
+    ],
+  };
+  const rules = new BasicRules(board);
+  const stop = new Error('marine resumed');
+  let step = 0;
+  const marine = { choose: async options => {
+    if (++step === 1) return options.find(o => o.action === 'activate');
+    if (step === 2) return options.find(o => o.action === 'turnLeft');
+    assert.equal(rules.getState().activePlayer, 1);
+    assert.equal(board.tokens[1].type, 'alien');
+    assert.ok(options.some(o => o.action === 'pass' && o.apRemaining === 3));
+    throw stop;
+  }};
+  const alien = { choose: async options => {
+    assert.ok(!options.some(o => o.action === 'pass'));
+    return options.find(o => o.action === 'done');
+  }};
+  await assert.rejects(rules.runGame(marine, alien), stop);
 });

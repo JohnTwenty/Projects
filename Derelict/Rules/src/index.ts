@@ -306,7 +306,7 @@ export class BasicRules implements Rules {
           if (remaining === 0 || deployCells.length === 0) {
             extras.push({
               type: 'action' as const,
-              action: 'pass' as const,
+              action: 'done' as const,
               apCost: 0,
               apRemaining: 0,
             });
@@ -316,7 +316,9 @@ export class BasicRules implements Rules {
           } else {
             this.onLog?.('Blip reveals additional alien; choose its orientation');
           }
-          this.onLog?.('Alien player: orient the current alien or choose another action');
+          this.onLog?.(extras.some(o => o.action === 'deploy')
+            ? 'Orient the alien, then deploy the next alien.'
+            : 'Orient the alien, then choose Confirm Facing (N).');
           const choice = await chooseFacing(
             p2,
             current,
@@ -637,9 +639,9 @@ export class BasicRules implements Rules {
           !(t.type === 'deactivated' && t.cells.some(c => sameCoord(c, target))));
         if (scatter) {
           this.onChange?.(this.board);
-          this.onLog?.('Turn the marine freely, then choose Pass to confirm its facing.');
+          this.onLog?.('Turn the marine freely, then choose Confirm Facing (N).');
           await chooseFacing(player, marine, [
-            { type: 'action', action: 'pass', apCost: 0, apRemaining: 0 },
+            { type: 'action', action: 'done', apCost: 0, apRemaining: 0 },
           ], this.board, this.onChange);
           side = 3 - side;
         } else {
@@ -1592,7 +1594,7 @@ export class BasicRules implements Rules {
               }
               if (remaining === 0 || deployCells.length === 0) {
                 extras.push(...reserveChoices());
-                // allow activating allies or passing only when no more aliens can be deployed
+                // Allow direct activation or facing confirmation after the last placement.
                 const avail = this.board.tokens.filter(
                   (t) =>
                     (currentSide === 'marine'
@@ -1611,13 +1613,15 @@ export class BasicRules implements Rules {
                 }
                 extras.push({
                   type: 'action' as const,
-                  action: 'pass' as const,
+                  action: 'done' as const,
                   apCost: 0,
                   apRemaining,
                 });
               }
               this.onLog?.(
-                'Alien player: orient the current alien or choose another action',
+                extras.some(o => o.action === 'deploy')
+                  ? 'Orient the alien, then deploy the next alien.'
+                  : 'Orient the alien, then choose Confirm Facing (N) or select an ally.',
               );
               const choice = await chooseFacing(
                 currentPlayer,
@@ -1641,7 +1645,7 @@ export class BasicRules implements Rules {
                 remaining--;
                 continue;
               }
-              if (choice.action === 'activate' || choice.action === 'pass') {
+              if (choice.action === 'activate') {
                 active = null;
                 pending = choice;
                 continue mainLoop;

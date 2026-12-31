@@ -381,8 +381,15 @@ export class Game implements GameApi {
         buttons.deploy.classList.toggle("active", filter === "deploy");
       };
 
+      const confirmFacing = options.find(o => o.action === 'done');
+      buttons.activate.textContent = confirmFacing ? 'Confirm Facing (N)' : 'Activate Ally (N)';
       function onActivate() {
         if (buttons.activate.disabled) return;
+        if (confirmFacing) {
+          cleanup();
+          resolve(confirmFacing);
+          return;
+        }
         setFilter(filter === "activate" ? null : "activate");
       }
       function onMove() {
@@ -492,6 +499,7 @@ export class Game implements GameApi {
       const cleanup = () => {
         clearReserves();
         for (const o of overlays) o.el.remove();
+        buttons.activate.textContent = 'Activate Ally (N)';
         buttons.activate.removeEventListener("click", onActivate);
         buttons.move.removeEventListener("click", onMove);
         buttons.assault.removeEventListener("click", onAssault);
@@ -575,7 +583,7 @@ export class Game implements GameApi {
       const hasActivate = options.some(
         (o) => o.type === "action" && o.action === "activate" && o.coord,
       );
-      buttons.activate.disabled = !hasActivate;
+      buttons.activate.disabled = !confirmFacing && !hasActivate;
       buttons.move.disabled = !options.some(
         (o) => o.type === "action" && o.action === "move",
       );
