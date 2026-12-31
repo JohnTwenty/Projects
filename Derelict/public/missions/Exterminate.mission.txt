@@ -1,0 +1,86 @@
+mission: Exterminate
+profile: mission
+version: 1
+board: 45
+
+instances:
+  seg-1798580516741: L_room_5x5 pos=(13,0) rot=180
+  seg-1798580522975: corridor_2 pos=(14,5) rot=90
+  seg-1798580536830: X_junction_3x3 pos=(14,7) rot=0
+  seg-1798580547332: C_room_5x5 pos=(9,6) rot=90
+  seg-1798580567476: corridor_3 pos=(18,1) rot=0
+  seg-1798580571613: corridor_4 pos=(17,7) rot=0
+  seg-1798580582444: T_junction_3x3 pos=(21,1) rot=180
+  seg-1798580584282: T_junction_3x3 pos=(21,7) rot=0
+  seg-1798580603153: corridor_3 pos=(21,4) rot=90
+  seg-1798580633906: L_junction_3x3 pos=(24,1) rot=270
+  seg-1798580646375: T_junction_3x3 pos=(24,4) rot=90
+  seg-1798580653241: T_junction_3x3 pos=(24,7) rot=0
+  seg-1798580664007: corridor_3 pos=(27,4) rot=0
+  seg-1798580664803: corridor_3 pos=(27,7) rot=0
+  seg-1798580674974: X_junction_3x3 pos=(30,7) rot=0
+  seg-1798580676413: X_junction_3x3 pos=(30,4) rot=0
+  seg-1798580684029: T_junction_3x3 pos=(30,1) rot=90
+  seg-1798580709471: corridor_4 pos=(14,10) rot=90
+  seg-1798580719921: T_room_5x5 pos=(13,14) rot=0
+  seg-1798580734318: corridor_5 pos=(18,15) rot=0
+  seg-1798580740029: endcap pos=(23,15) rot=180
+  seg-1798580750279: corridor_2 pos=(11,15) rot=0
+  seg-1798580783908: L_room_5x5 pos=(6,14) rot=180
+  seg-1798580950722: T_junction_3x3 pos=(7,19) rot=270
+  seg-1798580975736: corridor_3 pos=(4,19) rot=0
+  seg-1798580995090: L_junction_3x3 pos=(1,19) rot=180
+  seg-1798581018426: corridor_5 pos=(1,22) rot=90
+  seg-1798581035461: T_room_5x5 pos=(6,22) rot=90
+  seg-1798581054618: corridor_5 pos=(11,23) rot=0
+  seg-1798581068204: L_room_5x5 pos=(16,22) rot=270
+  seg-1798581079828: L_junction_3x3 pos=(17,27) rot=90
+  seg-1798581086124: endcap pos=(20,27) rot=180
+  seg-1798581099870: L_junction_3x3 pos=(1,27) rot=90
+  seg-1798581109069: corridor_3 pos=(4,27) rot=0
+  seg-1798581115186: X_junction_3x3 pos=(7,27) rot=0
+  seg-1798581121969: L_junction_3x3 pos=(10,27) rot=270
+  seg-1798581138541: corridor_4 pos=(7,30) rot=90
+  seg-1798581144207: corridor_4 pos=(10,32) rot=90
+  seg-1798581148700: corridor_2 pos=(10,30) rot=90
+  seg-1798581169920: corridor_5 pos=(7,34) rot=90
+  seg-1798581176627: T_junction_3x3 pos=(10,36) rot=90
+  seg-1798582292543: X_junction_3x3 pos=(7,39) rot=0
+  seg-1798582294806: X_junction_3x3 pos=(10,39) rot=0
+  seg-1798582338074: T_junction_3x3 pos=(4,39) rot=180
+
+tokens:
+  tok-1798582348512: alien_entry pos=(5,41) rot=0
+  tok-1798582363896: alien_entry pos=(8,41) rot=0
+  tok-1798582364961: alien_entry pos=(11,41) rot=0
+  tok-1798582372226: alien_entry pos=(4,40) rot=90
+  tok-1798582377320: alien_entry pos=(12,40) rot=270
+  tok-1798582391527: alien_entry pos=(32,8) rot=270
+  tok-1798582394189: alien_entry pos=(32,5) rot=270
+  tok-1798582395138: alien_entry pos=(32,2) rot=270
+  tok-1798582400797: alien_entry pos=(31,1) rot=180
+  tok-1798582406084: alien_entry pos=(31,9) rot=0
+  tok-1798582446646: door pos=(17,2) rot=0
+  tok-1798582451434: door pos=(21,2) rot=0
+  tok-1798582460499: door pos=(26,5) rot=0
+  tok-1798582467367: door pos=(28,8) rot=0
+  tok-1798582475883: door pos=(22,7) rot=90
+  tok-1798582482772: door pos=(16,8) rot=180
+  tok-1798582484902: door pos=(14,8) rot=180
+  tok-1798582494115: door pos=(15,14) rot=270
+  tok-1798582498696: door pos=(17,16) rot=0
+  tok-1798582500976: door pos=(13,16) rot=0
+  tok-1798582507178: door pos=(10,16) rot=0
+  tok-1798582509192: door pos=(8,18) rot=90
+  tok-1798582519927: door pos=(8,22) rot=90
+  tok-1798582521913: door pos=(8,26) rot=90
+  tok-1798582523839: door pos=(10,24) rot=180
+  tok-1798582539970: door pos=(16,24) rot=180
+  tok-1798582548142: door pos=(18,26) rot=270
+  tok-1798582565171: door pos=(7,28) rot=0
+  tok-1798582566285: door pos=(9,28) rot=0
+
+rules:
+  finite_aliens: true
+  no_blip_2s: true
+  no_lurk: true

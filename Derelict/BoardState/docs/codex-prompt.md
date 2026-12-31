@@ -208,7 +208,7 @@ type=<id> [notes="<text>"]
 version: 1
 type=door notes="standard door token"
 type=marine notes="boarded-armored miniature"
-type=blip
+type=blip_1
 type=objective notes="mission objective marker"
 ```
 
@@ -360,7 +360,7 @@ endsegment
 version: 1
 type=door
 type=marine
-type=blip
+type=blip_1
 type=objective
 ```
 

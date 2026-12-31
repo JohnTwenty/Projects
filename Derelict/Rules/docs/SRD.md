@@ -16,15 +16,28 @@ Sometimes the rules call six sided dice to be rolled.  This Game module performs
 When a set of dice are rolled together, the results should be sorted and presented in descending order.  The random number seed should be established when a new game is started, and stored in the mission file when the game is saved to ensure a deterministic continuity in the
 sequence of rolls.
 
-## Randomly Choosing Blips
+## Drawing Reinforcement Blips
 
-Sometimes the rules call for randomly choosing blips.  This means selecting between the three different kinds of blip tokens: blip, blip_2, and blip_3.  We do this by picking a uniform random number between 1 and 22 and consulting the following table:
+By default, the game provides 22 blip tokens. Each blip's value indicates how many aliens it can become when revealed.
 
-| Random Number | Chosen Blip Token |
-|---------------|-------------------|
-| 1 .. 9        | blip              |
-| 10 .. 13      | blip_2            |
-| 14 .. 22      | blip_3            |
+| Token | Number of tokens | Blip value |
+|---|---:|---:|
+| `blip_1` | 9 | 1 |
+| `blip_2` | 4 | 2 |
+| `blip_3` | 9 | 3 |
+
+At the start of the game, shuffle the available blips face down into a single stack. Neither player may see the order of the stack.
+
+When offered a reinforcement, the alien player may draw the top blip and privately examine its value before choosing an entry. The value remains hidden from the marine player until the blip is revealed.
+
+Set aside blip tokens as they leave play, including when they are converted to aliens. When the stack runs out, shuffle all eligible blips that are out of play face down into a new stack. Blips on the board or in an entry reserve remain in play and never enter the reshuffle. If no eligible blips are available, no reinforcement can be drawn until a blip leaves play.
+
+### Special rules
+
+- **No blip_2s** — Before the initial shuffle, remove all four `blip_2` tokens from the game. The stack starts with nine `blip_1` and nine `blip_3` tokens. The excluded tokens never enter a replacement stack.
+- **Finite aliens** — Never rebuild the stack. Once the last blip has been drawn, the alien player can draw no further reinforcements for the rest of the game, even if blips later leave play.
+
+Both rules may apply together. In that case, the alien player has a single stack of 18 blips for the entire game.
 
 ## General Game Rules
 
@@ -32,24 +45,44 @@ The first player controls the marines while the second player controls the alien
 
 ## Victory Conditions
 
-Victory conditions are evaluated whenever the game state could satisfy a special objective. When the `objective` token is present on the map, all associated victory conditions must be checked—ideally at the end of both the marine and alien turns so a newly fulfilled condition is recognized immediately.
+### Default victory by elimination
 
-The alien player wins if no more marines remain on the board. The marine player wins when particular special token related conditions are achieved as listed in the below table:
+A side wins when all opposing units have been destroyed and the opponent can no longer receive off-board reinforcements.
 
-| Token         | Victory Condition |
-|---------------|-------------------|
-| objective     | Marines win when a cell with an objective token receives a fire token.  The aliens win when this becomes impossible (the unit marine_flame is destroyed or the flamer ammo counter reaches zero).| 
+- **Aliens win** when no marines remain and no further marine reinforcements are possible.
+- **Marines win** when no aliens or blips remain on the board or in any entry reserve and no further alien reinforcements are possible.
+
+Check for elimination after resolving any action or reinforcement draw that could satisfy these conditions, including placement or discard of the drawn blip. A temporarily blocked entry does not end future reinforcements, even under [No Lurk](#no-lurk). An empty stack alone is insufficient if it can be rebuilt. With **Finite aliens**, once the last draw has been resolved, no more reinforcements can come from the stack.
+
+### Special victory condition — Burn the objective
+
+In a mission with an `objective` token, the marines also win immediately when a flame token is placed on that cell, even if aliens or blips remain or further reinforcements are possible. This applies even on the flamer's last shot.
+
+In these missions, the aliens win immediately if the flamer marine (`marine_flame`) is destroyed or the flamer runs out of fuel while the objective remains unburned. Resolve the flamer's final shot before checking for an alien victory.
+
+The default victory conditions still apply to both sides.
+
+## Rooms
+
+A **room** is a placed segment whose type name contains `room`, such as `T_room_5x5`. A 3×3 junction, such as `T_junction_3x3`, does not count as a room for dispersed deployment. Each placement counts as a separate room, even when two rooms share the same type or touch. Only traversable cells of that segment are room spaces for deployment.
 
 ## Marine Deployment
 
-At the start of the game, the marine player is allocated six flamer fuel points.  
+At the start of the game the marine player receives six flamer fuel points. Complete deployment before the first marine turn. Placement costs no AP and does not deactivate a marine.
 
-Before the first marine turn starts, the marine player must deploy their available marines.  This is done by the player choosing a cell with both a marine token (named 'marine_' with a type suffix) and a drop_marine token, and then choosing a cell with a start_marine token.
-The marine is then removed from the cell with the drop_marine token and placed on the cell with the start_marine token.  In addition, the marine token is oriented so it matches the orientation of the start_marine token.
+A marine on a `drop_marine_n` marker is available for deployment and belongs to squad *n* (1 through 4). A `start_marine_n` marker is a starting position for that squad only. Both markers display their squad number. Marines without a drop marker stay where the mission placed them.
 
-(When presenting these choices to the player, ideally use 'activate' and 'move' type choices, so that for human players the Game UI to select these actions will just work and no new buttons or highlight types are needed.  Nonetheless, the placed marines do not obey normal movement rules or receive deactivated tokens.) 
+### Deployment at start markers
 
-This deployment continues until there are no more available marines to choose or no more unoccupied cells with a start_marine token to place them on.  After deployment is concluded, the first marine player turn starts as described below.
+Deploy squads with matching start markers first. The marine player chooses an available marine and an unoccupied start marker of the same number. Move the marine onto that cell facing the direction of the marker. Repeat until no matching pair remains. Occupied start markers still count when determining whether a squad has start markers.
+
+### Dispersed deployment
+
+Every squad with **no matching start markers** deploys this way automatically. Combine the remaining marines of these squads into one pool. The marine player goes first, then the players alternate placing one marine at a time. The player making the placement chooses the marine, any unoccupied traversable cell in a room, and any of the four facings. All marines remain under marine control.
+
+During dispersed deployment, a room that already contains a deployed marine is unavailable, including rooms occupied during setup or deployment at start markers. Marines still waiting on drop markers do not count. This limit applies across all squads and ends when deployment is complete.
+
+Stop when the pool is empty or no room can accept another marine. Forfeit any marines left in the pool and remove them from play. Begin the first marine turn.
 
 ## Marine Player Turn
 
@@ -64,17 +97,43 @@ For the rest of the marine turn, the marine player may activate marines and perf
 
 ## Alien Player Turn
 
-At the start of the alien players' turn, the alien player receives a number of randomly choosen blips as reinforcements.  Unless otherwise specified, this is by default two blips, except on the first turn, which is by default four blips.  See the section above on how to randomly choose each blip token.
+At the start of each alien turn, the alien player draws reinforcement blips one at a time. Unless the mission specifies otherwise, the alien player draws four blips on the first turn and two on each subsequent turn, subject to availability. See [Drawing Reinforcement Blips](#drawing-reinforcement-blips) for how to draw each blip token.
 
-The alien player must choose for each reinforcement blip a cell with a 'lurk' token on it but not yet containing a blip.  The reinforcement blip is placed on this cell.  The chosen cell is not required to be a corridor cell.  If there are no valid cells that can be chosen, the reinforcement blip is forfeit.
+Unless [No Lurk](#no-lurk) applies, the alien player assigns each drawn blip to a reserve by clicking an `alien_entry` cell with room for a blip in its reserve. Add the blip to that reserve and record the current alien turn as its arrival turn. A blocked entry can still receive reinforcements. If no reserve has room, forfeit the drawn blip and set it aside with the other blips out of play.
 
-After all reinforcement blips have been placed, the alien player may activate aliens or blips and perform game actions with them, until the decision to pass the turn to the marine player.
+After all available reinforcement draws and placements have been resolved, the alien player may activate aliens or blips and perform game actions with them, until the decision to pass the turn to the marine player.
+
+### No Lurk
+
+When this special rule applies, no unit may lurk. Skip entry reserves and resolve each reinforcement immediately after drawing it, before drawing the next blip.
+
+Check every `alien_entry` cell using all [blip entry restrictions](#blip-or-alien-entry-action), including the six-cell Manhattan distance check for newly drawn reinforcements. If any cell is legal, the alien player must choose one. The blip spends **1 AP** to enter that cell directly. It occupies the cell for subsequent draws and has **5 AP remaining** when activated after reinforcement placement. It cannot reveal before entry or act between draws.
+
+If no entry is legal, discard the blip as if killed. Set it aside with the other blips out of play. This uses one reinforcement draw and grants no replacement. Continue with any remaining draws. The usual [stack rules](#drawing-reinforcement-blips) apply, so discarded blips can return in a reshuffle unless **Finite aliens** prevents it.
+
+### Entry reserves
+
+To create an entry, the map author places one `alien_entry` token on an empty, traversable cell. No additional staging cells or surrounding free space are required. Ignore legacy `lurk` markers when loading a mission and omit them from newly saved maps.
+
+Each entry owns an off-board reserve keyed by the entry token's instance ID. It starts empty and can hold **up to three blips and up to three revealed aliens** at once. A blip takes one blip slot regardless of value. Units in the reserve are lurking. They occupy no board cells, do not block movement or sight, and cannot be targeted or affected by fire on the entry cell. They cannot transfer to another reserve.
+
+Save and restore each reserve with its entry ID and each unit's identity, type, facing, activation status and, for blips, arrival turn. Loading a save must not restart the arrival-turn restriction.
+
+### Display and selection
+
+Show a compact fan of counters behind the entry marker, using the marker's facing to determine which side is behind it. Keep the entry cell and its occupant visible. Clicking the fan expands it into two rows of up to three selectable counters each, one for blips and one for aliens. Keep the expanded rows inside the visible area, even at a map edge. The fan is a display overlay only. It never changes the board coordinates or blocks selection of nearby cells.
+
+Show blip values only to the alien player. Indicate which counters have already activated and allow the player to select any eligible counter individually. Clicking an entry during reinforcement placement adds the drawn blip to its reserve. With [No Lurk](#no-lurk), hide the reserve display and allow clicks only on legal entry cells for immediate placement.
 
 ## Activation
 
-The player whose turn it is must select a cell on the board with a controlled token in it (marine for marine player or alien or blip for alien player) to activate the token, or pass, which yields control to the other player.  
-Alien or Blip tokens with a 'deactivated' token in the same cell may not be activated.  Marines with a deactivated token may be activated if the marine player has more than one command point remaining.
-If there are no tokens on the board that can be activated, the current player loses and the other player wins.
+**Pass (P)** always ends the current turn. During free orientation, including dispersed deployment and reserve conversion, **Confirm Facing (N)** takes the place of **Activate Ally**. Confirming a facing costs no AP and resumes play without ending the turn.
+
+The current player may activate an eligible unit they control or pass the turn. Select a unit on the board by its cell. The alien player may also select a lurking unit from an [entry reserve](#entry-reserves). Track activation and deactivation individually for each lurking unit. Deactivating one never deactivates its reserve mates or the occupant of the entry cell.
+
+On the board, alien or blip tokens with a 'deactivated' token in the same cell may not be activated.  Marines with a deactivated token may be activated if the marine player has more than one command point remaining.
+
+If the current player has no eligible units and neither side has met a [victory condition](#victory-conditions), the current player must pass.
 
 ## Game Actions
 
@@ -85,7 +144,7 @@ Each unit type starts its activation with a certain number of action points (AP)
 | Marine with no deactivated token  | 4                  |
 | Marine with deactivated token     | 0                  |
 | Alien                             | 6                  |
-| Blip                              | 6                  |
+| Blip                              | 6 (5 remaining on the turn it enters under [No Lurk](#no-lurk)) |
 
 The following table lists all the different actions (choices) that are available, and a columns for each of the kind of units that can be activated.  The column of each unit type contains the action point (AP) cost to perform the action in the first column:
 
@@ -96,6 +155,7 @@ The following table lists all the different actions (choices) that are available
 | shoot cannon  | 1 or 0      | -         | -        |  Cost for marines is 0 when performed immediately following a move or turn action; else 1. |
 | shoot flamer  | 2           | -         | -        |       |
 | assault       | 1           | 1         | -        |       |
+| entry         | -           | 1         | 1        | For a [lurking alien or blip](#blip-or-alien-entry-action) or a newly drawn blip under [No Lurk](#no-lurk). |
 | move forward  | 1           | 1         | 1        |  Moves one cell forward, forward-left or forward-right.     |
 | move backward | 2           | 2         | 1        |  Moves one cell backward, backward-left or backward-right.     |
 | move sideways | -           | 1         | 1        |       |
@@ -115,7 +175,7 @@ to players whenever possible.  So above, the Rules should search the board for c
 The rules should then avait the player to make a choice.  If the player chooses to move or turn a marine, this action should be carried out by mutating the board state, and if necessary, a change should be signaled to the Game module so that the board may be redrawn.
 When choices are offered to players, the choices should be provided with information such as cell coordinates, choice type identifiers ("move forward", "turn left") and so on.
 
-If a player chooses to activate a different unit while one is already active, the formerly active unit receives a "deactivated" token in its cell.  When a player selects "pass", all deactivated tokens are removed from the board, allowing those units to be activated again on subsequent turns.
+If a player chooses to activate a different unit while one is already active, mark the formerly active unit as deactivated. In a reserve this marker belongs to the individual unit. Elsewhere, place the marker in its cell.  When a player selects "pass", all deactivation markers, including those on individual lurking units, are cleared, allowing those units to be activated again on subsequent turns.
 
 ## Command Action
 
@@ -125,6 +185,8 @@ When a marine with a "deactivated" token in their cell performs a move action (b
 When a marine with a "deactivated" token in their cell takes any action other than "unjam" (by prior conversion of a command point), any "guard" or "overwatch" tokens are removed from their cell.
 
 ## Movement Actions
+
+A lurking unit cannot use ordinary movement to leave its reserve. See [Blip or Alien Entry Action](#blip-or-alien-entry-action).
 
 An activated unit may choose to move one cell forward (in the direction the token is facing), move one cell diagonally forward, move one cell backward, or move one cell diagonally backward (each subject to the appropriate AP cost) assuming the destination cell is a corridor and does not contain a closed door, marine, alien, or blip.  AP costs for movement are listed in the table above. Aliens or blips are also allowed to move sideways.  Units may also turn left or right.
 
@@ -171,9 +233,19 @@ options to enforce these restrictions.
 ## Voluntary Conversion of Blips
 
 The player controlling aliens and blips may decide to reveal an activated blip, which costs the entire 6 AP budget of the blip.  
-Blips are represented using "blip", "blip_2" or "blip_3" tokens.  The regular "blip" token transforms into a single alien, "blip_2" transforms into two aliens, and "blip_3" transforms into three aliens.
-The first alien is placed on the cell that the blip was occupying.  The one or two additional aliens when available may be placed by the alien player in any empty cell adjacent to first alien that is not visible to any marine.
-If there are insufficient cells meeting this condition for placement, the additional aliens that cannot be placed are forfeited. Aliens are also forfeited if placing them would increase the number of aliens on the board above 22.
+Blips are represented using "blip_1", "blip_2" or "blip_3" tokens.  The regular "blip_1" token transforms into a single alien, "blip_2" transforms into two aliens, and "blip_3" transforms into three aliens.
+
+**Conversion while lurking.** A lurking blip may voluntarily reveal for 6 AP even when its entry is blocked. Place the revealed aliens in the same reserve. Never look for adjacent cells or place the aliens on the map during this conversion. Each alien may be oriented independently.
+
+Before spending AP or revealing the blip, check how many aliens fit under both the three-alien limit for this reserve and the overall limit of 22 revealed aliens in play, including reserves. If fewer fit than the blip's value, privately show the alien player how many would be placed and how many would be forfeited. Offer two choices.
+
+- **Confirm** — Spend 6 AP, remove the blip from play, add as many of the new aliens as fit and forfeit only the excess. Existing aliens remain in the reserve.
+- **Cancel** — Keep the blip unrevealed in its reserve, spend no AP and leave all units unchanged.
+
+If all aliens fit, resolve the conversion normally within the reserve. A converted blip goes into the out-of-play pool. For example, with two aliens already lurking at this entry and room under the global limit, revealing a `blip_3` adds one alien and forfeits two if the player confirms.
+
+**Conversion after entry.** The first alien is placed on the cell that the blip was occupying.  The one or two additional aliens when available may be placed by the alien player in any empty cell adjacent to first alien that is not visible to any marine.
+If there are insufficient cells meeting this condition for placement, the additional aliens that cannot be placed are forfeited. Aliens are also forfeited if placing them would increase the total number of revealed aliens on the board and in all reserves above 22.
 
 When a player choses the reveal action for a blip, the first alien is immediately converted.
 If there is a second aliens to be placed, the adjacent cells meeting the above placement condition are determined, and if there is at least one, they are offered to the player as "deploy" actions with the apropriate cell as a parameter, similar to how a move action would be offered.  An alien is placed in the chosen cell.
@@ -181,34 +253,45 @@ If there is a third alien to be placed, the adjacent cells meeting the above pla
 
 Immediately after each alien is placed in this way, the alien player may turn that alien left or right any number of times at no AP cost before proceeding, allowing each deployed alien to be oriented as desired.
 As long as there are remaining aliens to place and at least one eligible cell, the alien player must deploy another alien.
-Only when no further aliens can be deployed are the choices to activate any not yet activated allies or to pass the turn offered.
+After the last placement, select an eligible ally directly or choose **Confirm Facing (N)** to return to normal activation choices.
 
 ## Involuntary Conversion of Blips
 
-Blips cannot deliberately move into a cell that is visible to any marine.  However, they can involuntarily become visible if either the marine moves to a cell from which it can see the blip, or something else that was blocking line of sight moves out of the way -- which can include a door opening.  This can
-happen either in the marine or alien turn.  To deal with this, we must add the following checks to the rules: 
+Lurking blips are outside marine visibility and cannot be involuntarily converted. Neither ordinary blip movement nor [entry](#blip-or-alien-entry-action) may deliberately place a blip in a cell visible to a marine. Check visibility before offering entry. A blip cannot enter a visible cell by agreeing to reveal there.
+
+Once a blip has entered play, it may become visible on either player's turn when a marine moves or turns, or when an obstruction disappears. Apply the following checks on both turns.
 
 * When any blocked cell becomes unblocked for the purpose of visibility due to:
-  - A blip, marine, or alien moving out from the cell to another cell.
+  - A unit vacating the cell through movement.
   - A blip, marine, or alien getting removed from play (e.g. due to being shot or assaulted).
   - A door opening.
 the set of marines M who can see this cell must be determined.  Then, the set of blips B with a line of sight to this cell must also be determined.  Finally, each marine in M must check if it has visibility to each blip in B.  If this test passes for any blip, the blip experiences an involuntary reveal and must immediately be converted to alien(s).
-* When any marine moves or turns left or right, it must also check visibility to each blip in play.  If this test passes for any blip, the blip experiences an involuntary reveal and must immediately be converted to alien(s).
+* When any marine moves or turns left or right, it must also check visibility to each blip on the board.  If this test passes for any blip, the blip experiences an involuntary reveal and must immediately be converted to alien(s).
 
-As with voluntary conversions, the regular "blip" token transforms into a single alien, "blip_2" transforms into two aliens, and "blip_3" transforms into three aliens.
+As with voluntary conversions, the regular "blip_1" token transforms into a single alien, "blip_2" transforms into two aliens, and "blip_3" transforms into three aliens.
 First, the blip is immediately replaced with an alien.  If the blip's cell had a deactivated token, this token stays in place to mark the placed alien as also being deactivated.
-Immediately after the alien is placed, the alien player may turn that alien left or right any number of times at no AP cost before proceeding, allowing the deployed alien to be oriented as desired.  The alien player also receives a "pass" option to indicate that the turning of the alien has concluded.
+Immediately after the alien is placed, the alien player may turn that alien left or right any number of times at no AP cost before proceeding, allowing the deployed alien to be oriented as desired.
 The additional one or two aliens may be placed in any empty cell adjacent to the first alien.  (Whether or not they can be seen by any marine is irrelevant here.)  The cell to place them in is chosen by the marine player irrespective of which player's turn the involuntary reveal happens in.
 If the first alien placed received a deactivated token, the additional placed aliens also receive a deactivated token.  Each time the marine player choses a cell to place an additional alien, the alien player may turn that alien left or right any number of times at no AP cost before proceeding, 
-allowing each deployed alien to be oriented as desired.  The alien player also receives a "pass" option to indicate that the turning of the alien has concluded.
-If there are insufficient cells meeting this condition for placement, the additional aliens that cannot be placed are forfeited. Aliens are also forfeited if placing them would increase the number of aliens on the board above 22.
+allowing each deployed alien to be oriented as desired.  Use **Confirm Facing (N)** to finish orientation when no further aliens can be placed.
+If there are insufficient cells meeting this condition for placement, the additional aliens that cannot be placed are forfeited. Aliens are also forfeited if placing them would increase the total number of revealed aliens on the board and in all reserves above 22.
 
 When the involuntary reveal(s) are complete, the game continues from where it left off.
 
 ## Blip or Alien Entry Action
 
-Blips or aliens placed on cells with 'lurk' tokens may be activated, at which point their have an available move action is to move to the closest cell marked with an alien_entry token, as long as it is not already occupied by a marine, blip, or alien.  This move option does not require that there be an unobstructed path to thecell with the alien_entry token. 
-This is choice is offered to the alien player as a move type action costing 1 AP. They may then use their remaining AP to perform any other action available to blips. The reason this applies to aliens too is that lurking blips may have been voluntarily converted to aliens.
+An activated blip or alien may spend **1 AP** to enter from its reserve onto the cell containing that reserve's `alien_entry` token. This is the only way a lurking unit can enter the map. Entry is a distinct action. It does not require a clear path or grant movement bonuses. If the destination is blocked, do not offer entry. Never substitute another entry for a unit in a reserve. Under [No Lurk](#no-lurk), a newly drawn blip instead checks all entries before activation.
+
+**Both blips and revealed aliens.** Entry is blocked if the destination contains a flame token, a closed door, a marine, a blip or an alien. Check the destination each time entry is considered.
+
+**Blips only.** In addition to the shared blockers, apply the following checks at the entry cell.
+
+- On every turn, forbid entry if any marine can see the entry cell under [Cells visible to a Marine](#cells-visible-to-a-marine), or if a marine occupies any of its eight adjacent cells. Adjacency includes diagonals and applies regardless of facing or visibility.
+- Only during the alien turn in which this reinforcement was drawn, forbid entry if any marine is within six cells of the entry cell by Manhattan distance (`|Δx| + |Δy| ≤ 6`). Count through obstacles and ignore facing. Starting with the next alien turn, omit only this check. There is no automatic one-turn delay.
+
+**Revealed aliens.** Marine proximity, adjacency and visibility do not prevent an alien from entering an otherwise clear entry cell. An alien entering in sight of a marine on overwatch is subject to the usual [overwatch rules](#automatic-shooting-on-overwatch).
+
+For entry from a reserve, deduct 1 AP, remove only the selected unit from the reserve and place it on the entry cell. All other units remain in the reserve. A surviving alien continues its activation using the actions available to aliens. Blips have at most 5 AP left after entry, too few to reveal voluntarily during that activation. They may then use their remaining AP to perform any other action available to blips. The reason this applies to aliens too is that lurking blips may have been voluntarily converted to aliens.
 
 ## Guard Action
 
@@ -339,9 +422,7 @@ When the marine player chooses to unjam, the jam token is replaced with an overw
 - TODO: cannon ammunition, cannon reload, malfunction
 - TODO: marine-hammer is also sarge and may reroll assaults
 - TODO: marine-sarge should probably be renamed marine-sword for consistency.
-- TODO: have a blip token stack so choosing random blips is without replacement. 
-- TODO: one turn lurk delay
-- TODO: rename tokens for consistency, incl. alien_entry to entry_alien, lurk to lurk_alien, and objective to objective_flame.
+- TODO: rename tokens for consistency, incl. alien_entry to entry_alien, and objective to objective_flame.
 - TODO: marines that saw an alien action via line of sight can also perform one action in the alien turn using command points after every alien action.
 
 

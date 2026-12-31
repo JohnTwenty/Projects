@@ -18,17 +18,17 @@ test('marine deployment places marines on start tokens', async () => {
     segments: [],
     getCellType: () => 1,
     tokens: [
-      { instanceId: 'drop1', type: 'drop_marine', rot: 0, cells: [dropCoords[0]] },
-      { instanceId: 'drop2', type: 'drop_marine', rot: 0, cells: [dropCoords[1]] },
+      { instanceId: 'drop1', type: 'drop_marine_1', rot: 0, cells: [dropCoords[0]] },
+      { instanceId: 'drop2', type: 'drop_marine_4', rot: 0, cells: [dropCoords[1]] },
       {
         instanceId: 'start1',
-        type: 'start_marine',
+        type: 'start_marine_1',
         rot: startSpots[0].rot,
         cells: [startSpots[0].coord],
       },
       {
         instanceId: 'start2',
-        type: 'start_marine',
+        type: 'start_marine_4',
         rot: startSpots[1].rot,
         cells: [startSpots[1].coord],
       },
@@ -53,6 +53,7 @@ test('marine deployment places marines on start tokens', async () => {
           awaitingStart = true;
           return choice;
         }
+        assert.equal(options.length, 1, 'only matching squad starts are offered');
         const target = startSpots[deployed];
         const choice = options.find(
           (o) => o.action === 'move' && o.coord && sameCoord(o.coord, target.coord),
@@ -91,6 +92,7 @@ test('marine moves forward when choosing move', async () => {
     segments: [],
     tokens: [
       { instanceId: 'M1', type: 'marine', rot: 0, cells: [{ x: 0, y: 0 }] },
+      { instanceId: 'gate', type: 'alien_entry', rot: 0, cells: [{ x: 4, y: 4 }] },
     ],
   };
   const rules = new BasicRules(board);
@@ -124,6 +126,7 @@ test('marine_flame moves forward when choosing move', async () => {
     segments: [],
     tokens: [
       { instanceId: 'M1', type: 'marine_flame', rot: 0, cells: [{ x: 0, y: 0 }] },
+      { instanceId: 'gate', type: 'alien_entry', rot: 0, cells: [{ x: 4, y: 4 }] },
     ],
   };
   const rules = new BasicRules(board);
@@ -263,6 +266,7 @@ test('door action toggles door', async () => {
     tokens: [
       { instanceId: 'M1', type: 'marine', rot: 0, cells: [{ x: 1, y: 1 }] },
       { instanceId: 'D1', type: 'door', rot: 0, cells: [{ x: 1, y: 2 }] },
+      { instanceId: 'gate', type: 'alien_entry', rot: 0, cells: [{ x: 4, y: 4 }] },
     ],
   };
   const rules = new BasicRules(board);
@@ -300,6 +304,7 @@ test('blocked open door not offered', async () => {
       { instanceId: 'M1', type: 'marine', rot: 0, cells: [{ x: 1, y: 1 }] },
       { instanceId: 'M2', type: 'marine', rot: 0, cells: [{ x: 1, y: 2 }] },
       { instanceId: 'D1', type: 'dooropen', rot: 0, cells: [{ x: 1, y: 2 }] },
+      { instanceId: 'gate', type: 'alien_entry', rot: 0, cells: [{ x: 4, y: 4 }] },
     ],
   };
   const rules = new BasicRules(board);
@@ -377,7 +382,7 @@ test('pass hands control to second player who can move blip', async () => {
     segments: [],
     tokens: [
       { instanceId: 'M1', type: 'marine', rot: 0, cells: [{ x: 4, y: 4 }] },
-      { instanceId: 'B1', type: 'blip', rot: 0, cells: [{ x: 2, y: 2 }] },
+      { instanceId: 'B1', type: 'blip_1', rot: 0, cells: [{ x: 2, y: 2 }] },
     ],
     getCellType: (c) => (c.x === 3 && c.y === 3 ? 0 : 1),
   };
@@ -548,7 +553,7 @@ test('marine cannot move into blip', async () => {
     segments: [],
     tokens: [
       { instanceId: 'M1', type: 'marine', rot: 0, cells: [{ x: 0, y: 0 }] },
-      { instanceId: 'B1', type: 'blip', rot: 0, cells: [{ x: 0, y: 1 }] },
+      { instanceId: 'B1', type: 'blip_1', rot: 0, cells: [{ x: 0, y: 1 }] },
     ],
   };
   const rules = new BasicRules(board);
@@ -583,7 +588,7 @@ test('blip cannot move into marine', async () => {
     segments: [],
     tokens: [
       { instanceId: 'M1', type: 'marine', rot: 0, cells: [{ x: 0, y: 0 }] },
-      { instanceId: 'B1', type: 'blip', rot: 0, cells: [{ x: 2, y: 2 }] },
+      { instanceId: 'B1', type: 'blip_1', rot: 0, cells: [{ x: 2, y: 2 }] },
       { instanceId: 'M2', type: 'marine', rot: 0, cells: [{ x: 2, y: 3 }] },
     ],
   };
@@ -683,6 +688,7 @@ test('marine backward move costs AP', async () => {
     segments: [],
     tokens: [
       { instanceId: 'M1', type: 'marine', rot: 0, cells: [{ x: 1, y: 1 }] },
+      { instanceId: 'gate', type: 'alien_entry', rot: 0, cells: [{ x: 4, y: 4 }] },
     ],
   };
   const rules = new BasicRules(board);
@@ -826,7 +832,7 @@ test('marineHasLineOfSight limited to forward arc', () => {
   );
 });
 
-for (const blipType of ['blip', 'blip_2', 'blip_3']) {
+for (const blipType of ['blip_1', 'blip_2', 'blip_3']) {
   test(`${blipType} cannot move into line of sight of marine`, async () => {
     const board = {
       size: 5,
@@ -871,7 +877,7 @@ test('blip can move outside marine field of view', async () => {
     size: 5,
     segments: [],
     tokens: [
-      { instanceId: 'B1', type: 'blip', rot: 0, cells: [{ x: 0, y: 0 }] },
+      { instanceId: 'B1', type: 'blip_1', rot: 0, cells: [{ x: 0, y: 0 }] },
       { instanceId: 'M1', type: 'marine', rot: 0, cells: [{ x: 0, y: 3 }] },
     ],
   };
@@ -909,7 +915,7 @@ test('blip cannot move adjacent to marine', async () => {
     size: 5,
     segments: [],
     tokens: [
-      { instanceId: 'B1', type: 'blip', rot: 0, cells: [{ x: 0, y: 1 }] },
+      { instanceId: 'B1', type: 'blip_1', rot: 0, cells: [{ x: 0, y: 1 }] },
       { instanceId: 'M1', type: 'marine', rot: 0, cells: [{ x: 2, y: 2 }] },
     ],
   };
@@ -1224,7 +1230,7 @@ test('getMoveOptions adds diagonal moves for alien', () => {
   assert.ok(coords.includes('3,1:2'));
 });
 
-for (const blipType of ['blip', 'blip_2', 'blip_3']) {
+for (const blipType of ['blip_1', 'blip_2', 'blip_3']) {
   test(`getMoveOptions adds diagonal moves for ${blipType}`, () => {
     const board = {
       size: 5,
@@ -1278,7 +1284,7 @@ for (const blipType of ['blip', 'blip_2', 'blip_3']) {
           cell: { ...t.cells[0] },
         }));
         board.tokens = [];
-        return options.find((o) => o.action === 'pass');
+        return options.find((o) => o.action === 'done');
       }
       return options[0];
     },
@@ -1329,7 +1335,7 @@ for (const blipType of ['blip', 'blip_2', 'blip_3']) {
         if (calls === 5) {
           secondOpts = options;
           board.tokens = [];
-          return options.find((o) => o.action === 'pass');
+          return options.find((o) => o.action === 'done');
         }
         return options[0];
       },
@@ -1344,7 +1350,8 @@ for (const blipType of ['blip', 'blip_2', 'blip_3']) {
     assert.ok(afterTurnOpts.some((o) => o.action === 'turnRight'));
     assert.ok(!afterTurnOpts.some((o) => o.action === 'pass'));
     assert.ok(secondOpts.some((o) => o.action === 'turnLeft'));
-    assert.ok(secondOpts.some((o) => o.action === 'pass'));
+    assert.ok(secondOpts.some((o) => o.action === 'done'));
+    assert.ok(!secondOpts.some((o) => o.action === 'pass'));
   });
 
   test('blip reveal forfeits extra aliens when no space', async () => {
@@ -1378,7 +1385,7 @@ for (const blipType of ['blip', 'blip_2', 'blip_3']) {
         if (calls === 4) {
           finalOpts = options;
           board.tokens = [];
-          return options.find((o) => o.action === 'pass');
+          return options.find((o) => o.action === 'done');
         }
         return options[0];
       },
@@ -1386,7 +1393,8 @@ for (const blipType of ['blip', 'blip_2', 'blip_3']) {
 
     await rules.runGame(p1, p2);
 
-    assert.ok(finalOpts.some((o) => o.action === 'pass'));
+    assert.ok(finalOpts.some((o) => o.action === 'done'));
+    assert.ok(!finalOpts.some((o) => o.action === 'pass'));
     assert.ok(!finalOpts.some((o) => o.action === 'deploy'));
   });
 
@@ -1454,7 +1462,6 @@ test('assault action offered and removes alien on win', async () => {
 
   let calls = 0;
   let secondOpts;
-  let tokensAfter;
   const originalRandom = Math.random;
   const seq = [0.5, 0.9, 0.1, 0.1, 0.1];
   Math.random = () => seq.shift() || 0;
@@ -1468,16 +1475,12 @@ test('assault action offered and removes alien on win', async () => {
         secondOpts = options;
         return options.find((o) => o.action === 'assault');
       }
-      if (calls === 3) {
-        tokensAfter = board.tokens.map((t) => t.type);
-        board.tokens = [];
-        return options[0];
-      }
-      return options[0];
+      assert.fail('eliminating the last alien should immediately end the game');
     },
   };
 
   await rules.runGame(player, player);
+  const tokensAfter = board.tokens.map(t => t.type);
   Math.random = originalRandom;
 
   assert.ok(secondOpts.some((o) => o.action === 'assault'));
@@ -1505,7 +1508,6 @@ test('assault ignores open door when enemy present', async () => {
 
   let calls = 0;
   let secondOpts;
-  let tokensAfter;
   const originalRandom = Math.random;
   const seq = [0.5, 0.9, 0.1, 0.1, 0.1];
   Math.random = () => seq.shift() || 0;
@@ -1519,16 +1521,12 @@ test('assault ignores open door when enemy present', async () => {
         secondOpts = options;
         return options.find((o) => o.action === 'assault');
       }
-      if (calls === 3) {
-        tokensAfter = board.tokens.map((t) => t.type);
-        board.tokens = [];
-        return options[0];
-      }
-      return options[0];
+      assert.fail('eliminating the last alien should immediately end the game');
     },
   };
 
   await rules.runGame(player, player);
+  const tokensAfter = board.tokens.map(t => t.type);
   Math.random = originalRandom;
 
   assert.ok(secondOpts.some((o) => o.action === 'assault'));
@@ -1544,6 +1542,7 @@ test('marine_chain assault destroys door', async () => {
     tokens: [
       { instanceId: 'M1', type: 'marine_chain', rot: 0, cells: [{ x: 0, y: 0 }] },
       { instanceId: 'D1', type: 'door', rot: 0, cells: [{ x: 0, y: 1 }] },
+      { instanceId: 'gate', type: 'alien_entry', rot: 0, cells: [{ x: 4, y: 4 }] },
     ],
   };
   const rules = new BasicRules(board);
@@ -1615,142 +1614,6 @@ test('marine_hammer assault logs modifiers', async () => {
   assert.ok(logs.some((m) => m.includes('Hammer adds +2 to marine rolls')));
 });
 
-test('blip on lurk can only use entry action on nearest entry cell', async () => {
-  const blipCoord = { x: 0, y: 0 };
-  const nearestEntry = { x: 4, y: 1 };
-  const fartherEntry = { x: 7, y: 7 };
-  const board = {
-    size: 10,
-    segments: [],
-    getCellType: () => 1,
-    tokens: [
-      { instanceId: 'M1', type: 'marine', rot: 0, cells: [{ x: 9, y: 9 }] },
-      { instanceId: 'L1', type: 'lurk', rot: 0, cells: [blipCoord] },
-      { instanceId: 'E1', type: 'alien_entry', rot: 0, cells: [nearestEntry] },
-      { instanceId: 'E2', type: 'alien_entry', rot: 0, cells: [fartherEntry] },
-      { instanceId: 'B1', type: 'blip', rot: 0, cells: [blipCoord] },
-    ],
-  };
-  const logs = [];
-  const rules = new BasicRules(
-    board,
-    undefined,
-    undefined,
-    { turn: 1, activePlayer: 2 },
-    (message) => logs.push(message),
-  );
-  rules.validate(board);
-
-  let step = 0;
-  const p1 = {
-    choose: async (options) => options.find((o) => o.action === 'pass') ?? options[0],
-  };
-  const p2 = {
-    choose: async (options) => {
-      if (step === 0) {
-        const activate = options.find(
-          (o) => o.action === 'activate' && o.coord && sameCoord(o.coord, blipCoord),
-        );
-        assert.ok(activate, 'expected activate option for blip');
-        step++;
-        return activate;
-      }
-      if (step === 1) {
-        const moveOptions = options.filter((o) => o.action === 'move' && o.coord);
-        const entryOptions = moveOptions.filter((o) => sameCoord(o.coord, nearestEntry));
-        assert.equal(entryOptions.length, 1, 'expected entry move to nearest entry cell');
-        assert.ok(
-          !moveOptions.some((o) => sameCoord(o.coord, fartherEntry)),
-          'should not offer entry move to farther entry cell',
-        );
-        const entryMove = entryOptions[0];
-        assert.equal(entryMove.apCost, 1);
-        step++;
-        return entryMove;
-      }
-      const pass = options.find((o) => o.action === 'pass');
-      assert.ok(pass, 'expected pass after entry move');
-      board.tokens = [];
-      step++;
-      return pass;
-    },
-  };
-
-  await rules.runGame(p1, p2);
-
-  assert.ok(
-    logs.some((msg) => msg.includes('Blip uses entry action to move to (4, 1)')),
-    'entry move should be logged for blip',
-  );
-});
-
-test('alien on lurk receives entry action to nearest entry cell', async () => {
-  const alienCoord = { x: 1, y: 1 };
-  const nearestEntry = { x: 3, y: 2 };
-  const fartherEntry = { x: 8, y: 8 };
-  const board = {
-    size: 10,
-    segments: [],
-    getCellType: () => 1,
-    tokens: [
-      { instanceId: 'M1', type: 'marine', rot: 0, cells: [{ x: 9, y: 9 }] },
-      { instanceId: 'L1', type: 'lurk', rot: 0, cells: [alienCoord] },
-      { instanceId: 'E1', type: 'alien_entry', rot: 0, cells: [nearestEntry] },
-      { instanceId: 'E2', type: 'alien_entry', rot: 0, cells: [fartherEntry] },
-      { instanceId: 'A1', type: 'alien', rot: 0, cells: [alienCoord] },
-    ],
-  };
-  const logs = [];
-  const rules = new BasicRules(
-    board,
-    undefined,
-    undefined,
-    { turn: 1, activePlayer: 2 },
-    (message) => logs.push(message),
-  );
-  rules.validate(board);
-
-  let step = 0;
-  const p1 = {
-    choose: async (options) => options.find((o) => o.action === 'pass') ?? options[0],
-  };
-  const p2 = {
-    choose: async (options) => {
-      if (step === 0) {
-        const activate = options.find(
-          (o) => o.action === 'activate' && o.coord && sameCoord(o.coord, alienCoord),
-        );
-        assert.ok(activate, 'expected activate option for alien');
-        step++;
-        return activate;
-      }
-      if (step === 1) {
-        const moveOptions = options.filter((o) => o.action === 'move' && o.coord);
-        const entryOptions = moveOptions.filter((o) => sameCoord(o.coord, nearestEntry));
-        assert.equal(entryOptions.length, 1, 'expected entry move to nearest entry cell');
-        assert.ok(
-          !moveOptions.some((o) => sameCoord(o.coord, fartherEntry)),
-          'should not offer entry move to farther entry cell',
-        );
-        step++;
-        return entryOptions[0];
-      }
-      const pass = options.find((o) => o.action === 'pass');
-      assert.ok(pass, 'expected pass after alien entry move');
-      board.tokens = [];
-      step++;
-      return pass;
-    },
-  };
-
-  await rules.runGame(p1, p2);
-
-  assert.ok(
-    logs.some((msg) => msg.includes('Alien uses entry action to move to (3, 2)')),
-    'entry move should be logged for alien',
-  );
-});
-
 test('marine victory triggers when objective is on fire at end of marine turn', async () => {
   const objectiveCell = { x: 1, y: 1 };
   const board = {
@@ -1758,6 +1621,8 @@ test('marine victory triggers when objective is on fire at end of marine turn', 
     segments: [],
     tokens: [
       { instanceId: 'M1', type: 'marine', rot: 0, cells: [{ x: 0, y: 0 }] },
+      { instanceId: 'flamer', type: 'marine_flame', rot: 0, cells: [{ x: 1, y: 0 }] },
+      { instanceId: 'enemy', type: 'alien', rot: 0, cells: [{ x: 4, y: 4 }] },
       { instanceId: 'OBJ', type: 'objective', rot: 0, cells: [objectiveCell] },
     ],
   };
@@ -1827,4 +1692,70 @@ test('alien victory triggers when marines are eliminated at end of alien turn', 
     logs.some((line) => line.includes('Alien victory')),
     'expected alien victory log entry',
   );
+});
+
+test('dispersed squads alternate across rooms after regular deployment and forfeit excess marines', async () => {
+  const cell = x => ({ x, y: 0 });
+  const token = (type, x) => ({ type, instanceId: type + x, cells: [cell(x)], rot: 0 });
+  const board = {
+    size: 15,
+    segments: ['a', 'b', 'c', 'd', 'e'].map(instanceId => ({
+      instanceId, type: instanceId === 'd' ? 'corridor_2' : instanceId === 'e' ? 'T_junction_3x3' : 'T_room_5x5',
+    })),
+    [Symbol('indices')]: {
+      tokenCells: new Map(),
+      segCells: new Map(['a','a','b','b','c','c','d','e'].map((instanceId, x) =>
+        [x + ',0', { instanceId, cellType: x === 5 ? 0 : 1 }])),
+    },
+    tokens: [
+      token('start_marine_1', 0),
+      ...[1, 2, 3, 4].flatMap(n => [token('drop_marine_' + n, 7+n), token('marine', 7+n)]),
+      { instanceId: 'gate', type: 'alien_entry', rot: 0, cells: [{ x: 4, y: 4 }] },
+    ],
+  };
+  const steps = [
+    [1, 'activate', [8]], [1, 'move', [0]],
+    [1, 'activate', [9,10,11]], [1, 'move', [2,3,4]], [1, 'turnLeft'], [1, 'done'],
+    [2, 'activate', [10,11]], [2, 'move', [4]], [2, 'turnRight'], [2, 'done'],
+  ];
+  const player = side => ({
+    async choose(options) {
+      if (!steps.length) throw new Error('deployment finished');
+      const [expected, action, xs] = steps.shift();
+      assert.equal(side, expected);
+      if (xs) assert.deepEqual(options.map(o => o.coord.x), xs);
+      const pick = options.find(o => o.action === action);
+      assert.ok(pick);
+      return pick;
+    },
+  });
+  await assert.rejects(new BasicRules(board).runGame(player(1), player(2)), /deployment finished/);
+  assert.equal(steps.length, 0);
+  assert.deepEqual(board.tokens.filter(t => t.type === 'marine').map(t => [t.cells[0].x, t.rot]),
+    [[0, 0], [2, 270], [4, 90]]);
+});
+
+test('confirming a forced reveal returns control to the active marine without passing', async () => {
+  const board = {
+    size: 6, segments: [], tokens: [
+      { instanceId: 'm', type: 'marine', rot: 0, cells: [{ x: 1, y: 1 }] },
+      { instanceId: 'b', type: 'blip_1', rot: 0, cells: [{ x: 4, y: 1 }] },
+    ],
+  };
+  const rules = new BasicRules(board);
+  const stop = new Error('marine resumed');
+  let step = 0;
+  const marine = { choose: async options => {
+    if (++step === 1) return options.find(o => o.action === 'activate');
+    if (step === 2) return options.find(o => o.action === 'turnLeft');
+    assert.equal(rules.getState().activePlayer, 1);
+    assert.equal(board.tokens[1].type, 'alien');
+    assert.ok(options.some(o => o.action === 'pass' && o.apRemaining === 3));
+    throw stop;
+  }};
+  const alien = { choose: async options => {
+    assert.ok(!options.some(o => o.action === 'pass'));
+    return options.find(o => o.action === 'done');
+  }};
+  await assert.rejects(rules.runGame(marine, alien), stop);
 });

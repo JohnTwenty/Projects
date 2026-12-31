@@ -4,7 +4,7 @@ import { parseTokenLibrary } from '../io/tokenLib.parse.js';
 import { parseMission } from '../io/mission.parse.js';
 import { serializeMission } from '../io/mission.serialize.js';
 export type { MissionData } from '../io/mission.parse.js';
-import { createState, resetBoard, placeSegment, removeSegmentAtCoordInternal, placeToken, removeTokenInternal, cellTypeAt, cellsInSameSegment, tokensAt, findByIdInternal } from '../core/boardState.js';
+import { type InternalState, hasAsset, createState, resetBoard, placeSegment, removeSegmentAtCoordInternal, placeToken, removeTokenInternal, cellTypeAt, cellsInSameSegment, tokensAt, findByIdInternal } from '../core/boardState.js';
 
 export const DEFAULT_BOARD_SIZE = 45;
 
@@ -24,16 +24,25 @@ export function importBoardText(state: BoardState, text: string) {
 export function importPlayableMission(state: BoardState, text: string) {
   const mission = parseMission(text);
   if (mission.size === 40) mission.size = DEFAULT_BOARD_SIZE;
+  mission.tokens = mission.tokens.filter(t => t.type !== 'lurk');
+  // Missions authored before squads had a single unnumbered deployment group.
+  for (const token of mission.tokens) {
+    if (token.type === 'blip' || /^(drop|start)_marine$/.test(token.type)) token.type += '_1';
+  }
   return applyMission(state, mission);
 }
 
 function applyMission(state: BoardState, mission: ReturnType<typeof parseMission>) {
-  resetBoard(state as any, mission.size || state.size);
+  const board = state as InternalState;
+  resetBoard(board, mission.size || state.size);
+  // Skip missing library entries while keeping placement checks for known assets.
+  mission.segments = mission.segments.filter(s => hasAsset(board, s));
+  mission.tokens = mission.tokens.filter(t => hasAsset(board, t));
   for (const s of mission.segments) {
-    placeSegment(state as any, s);
+    placeSegment(board, s);
   }
   for (const t of mission.tokens) {
-    placeToken(state as any, t);
+    placeToken(board, t);
   }
   return mission;
 }

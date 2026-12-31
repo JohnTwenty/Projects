@@ -1,5 +1,5 @@
 version: 1
 type=door
 type=marine
-type=blip
+type=blip_1
 type=objective

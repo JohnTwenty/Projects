@@ -30,12 +30,18 @@ declare module 'derelict-players' {
       | 'shoot'
       | 'reveal'
       | 'deploy'
+      | 'entry'
+      | 'confirm'
+      | 'cancel'
+      | 'done'
       | 'guard'
       | 'overwatch'
       | 'command'
       | 'pass'
       | 'unjam'
       | 'decline';
+    unitId?: string;
+    privateMessage?: string;
     apCost?: number;
     apRemaining?: number;
     commandPointsRemaining?: number;

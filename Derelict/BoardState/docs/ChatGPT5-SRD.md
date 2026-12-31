@@ -137,7 +137,7 @@ Int      := -?[0-9]+
 version: 1
 type=door        notes="standard door token"
 type=marine      notes="armored miniature"
-type=blip
+type=blip_1
 type=objective   notes="mission objective"
 ```
 

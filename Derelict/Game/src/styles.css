@@ -50,6 +50,8 @@ html, body {
 }
 
 #viewport {
+  width: 2560px;
+  height: 2560px;
   background: #000;
   display: block;
 }
@@ -92,6 +94,7 @@ html, body {
 }
 
 .modal-overlay {
+  z-index: 80;
   position: fixed;
   left: 0;
   top: 0;
@@ -135,3 +138,45 @@ html, body {
 .modal .actions {
   text-align: right;
 }
+
+.reserve-fan, .reserve-panel, .reserve-notice {
+  background: #112429;
+  color: #e9ffff;
+  border: 1px solid #53cdc0;
+  border-radius: 6px;
+  font: 14px system-ui, sans-serif;
+}
+.reserve-fan, .reserve-panel { position: absolute; z-index: 8; }
+.reserve-fan {
+  cursor: pointer;
+  width: 60px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  padding: 2px;
+}
+.reserve-fan img { width: 22px; margin-right: -18px; }
+.reserve-fan strong { margin-left: auto; }
+.reserve-panel { z-index: 10; width: 210px; padding: 10px; box-shadow: 0 6px 18px #000a; }
+.reserve-panel > button { float: right; font-size: 16px; }
+.reserve-row { display: grid; grid-template-columns: 49px repeat(3, 1fr); gap: 4px; margin-top: 8px; align-items: center; min-height: 38px; }
+.reserve-panel button, .reserve-notice button {
+  color: white;
+  border: 1px solid #63828b;
+  background: #233940;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.reserve-row button { display: flex; align-items: center; padding: 2px; font-weight: bold; min-height: 38px; }
+.reserve-row img { width: 30px; }
+.reserve-row button:disabled { cursor: default; border-color: transparent; }
+.reserve-row button.spent { opacity: .45; text-decoration: line-through; }
+.reserve-row button.current, .reserve-panel button:enabled:hover, .reserve-fan:hover { border-color: #ffe279; background: #425047; }
+.reserve-notice { padding: 8px; margin-top: 6px; }
+.reserve-notice button { display: block; padding: 6px; width: 100%; margin-top: 5px; }
+#side-bar { overflow-y: auto; }
+
+.reserve-fan.selected { border: 2px solid #ffe279; }
+.reserve-fan.compact { width: 22px; height: 22px; justify-content: center; }
+.reserve-fan.compact img { display: none; }
+.reserve-fan.compact strong { margin: 0; }

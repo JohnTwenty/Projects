@@ -56,8 +56,8 @@ export interface BoardStateAPI {
     },
   ): void;
   removeToken(state: BoardState, id: string): void;
-  importBoardText(state: BoardState, text: string): void;
-  exportBoardText(state: BoardState, missionName: string): string;
+  importBoardText(state: BoardState, text: string): void | { rules?: Record<string, unknown> };
+  exportBoardText(state: BoardState, missionName: string, extras?: {rules: Record<string, boolean>}): string;
   getCellType(state: BoardState, coord: { x: number; y: number }): number | -1;
   findById(
     state: BoardState,

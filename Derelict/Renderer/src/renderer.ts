@@ -10,6 +10,28 @@ import type {
   Ghost,
 } from './types.js';
 
+// Paint last so the squad stays upright and readable beneath a deployed unit.
+export function drawSquadBadge(
+  ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D,
+  type: string, x: number, y: number, size: number,
+) {
+  const squad = /^(drop|start)_marine_([1-4])$/.exec(type);
+  if (!squad) return;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(size / 64, size / 64);
+  ctx.fillStyle = squad[1] === 'drop' ? '#ff8662' : '#ffda58';
+  ctx.fillRect(1, 1, 21, 23);
+  ctx.fillStyle = '#12131a';
+  ctx.fillRect(3, 3, 17, 19);
+  ctx.fillStyle = '#fff';
+  ctx.font = 'bold 18px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(squad[2], 11.5, 13);
+  ctx.restore();
+}
+
 export function createRenderer(): Renderer {
   let manifest: SpriteManifest = { entries: [] };
   let resolver: AssetResolver = defaultAssetResolver;
@@ -78,6 +100,7 @@ export function createRenderer(): Renderer {
         ctx.fillStyle = 'rgba(0,0,255,0.5)';
         ctx.fillRect(rect.x, rect.y, rect.width, rect.height);
       }
+      drawSquadBadge(ctx, ghost.id, rect.x, rect.y, rect.width);
       ctx.restore();
       return;
     }
@@ -269,6 +292,10 @@ export function createRenderer(): Renderer {
           ctx.restore();
         };
         tokenCalls.push({ layer: sprite?.layer ?? 0, fn: draw });
+        if (/^(drop|start)_marine_[1-4]$/.test(token.type)) {
+          tokenCalls.push({ layer: 21, fn: () =>
+            drawSquadBadge(ctx, token.type, rect.x, rect.y, rect.width) });
+        }
       }
     }
 

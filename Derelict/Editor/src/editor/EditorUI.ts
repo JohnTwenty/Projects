@@ -74,6 +74,13 @@ export class EditorUI {
       if (this.core.ui.ghost) {
         this.core.setGhostCell(cell);
         const res = this.core.placeGhost();
+        if (!res.ok && this.core.ui.ghost?.id === 'alien_entry') {
+          const message = createEl('p');
+          message.textContent = res.error;
+          const dialog = showModal('Cannot place entry', message, [
+            { label: 'OK', onClick: () => dialog.close() },
+          ]);
+        }
         if (res.ok) {
           this.render();
           this.updateSelectionBar();
@@ -91,6 +98,30 @@ export class EditorUI {
       this.openLoadDialog();
     });
 
+    qs(this.container, '#edit-mission').addEventListener('click', () => {
+      const body = createEl('div');
+      const flags = { ...this.core.flags };
+      const labels = {
+        no_blip_2s: 'No blip_2s — exclude all four two-alien blips',
+        finite_aliens: 'Finite aliens — draw through the stack once',
+        no_lurk: 'No Lurk — enter immediately or discard',
+      };
+      for (const key of Object.keys(flags) as (keyof typeof flags)[]) {
+        const label = createEl('label');
+        label.style.display = 'block';
+        label.style.marginBottom = '12px';
+        const box = createEl('input');
+        box.type = 'checkbox';
+        box.checked = flags[key];
+        box.onchange = () => { flags[key] = box.checked; };
+        label.append(box, ' ' + labels[key]);
+        body.append(label);
+      }
+      const dialog = showModal('Mission rules', body, [
+        { label: 'Apply', onClick: () => { this.core.flags = flags; dialog.close(); } },
+        { label: 'Cancel', onClick: () => dialog.close() },
+      ]);
+    });
     const saveBtn = qs<HTMLButtonElement>(this.container, '#btn-save');
     saveBtn.addEventListener('click', () => {
       this.openSaveDialog();

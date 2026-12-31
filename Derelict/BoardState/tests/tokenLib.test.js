@@ -15,7 +15,7 @@ describe('token library', () => {
     assert.strictEqual(lib.get('a').notes, 'y');
   });
 
-  it('unknown token type in mission -> ERR_UNKNOWN_TOKEN_TYPE', () => {
+  it('addToken rejects unknown token types', () => {
     const segLib = fixture('lib_segments.txt');
     const tokLib = 'version:1\ntype=marine';
     const board = newBoard(10, segLib, tokLib);

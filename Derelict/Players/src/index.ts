@@ -13,13 +13,19 @@ export interface Choice {
     | 'shoot'
     | 'reveal'
     | 'deploy'
+      | 'entry'
+      | 'confirm'
+      | 'cancel'
+      | 'done'
     | 'guard'
     | 'overwatch'
     | 'command'
     | 'pass'
     | 'unjam'
     | 'decline';
-  apCost?: number;
+  unitId?: string;
+    privateMessage?: string;
+    apCost?: number;
   apRemaining?: number;
   commandPointsRemaining?: number;
 }
@@ -49,7 +55,7 @@ export class HumanPlayer implements Player {
 // Simple computer player making random choices
 export class RandomAI implements Player {
   async choose(options: Choice[]): Promise<Choice> {
-    console.log('Player choices', options);
+
     const idx = Math.floor(Math.random() * options.length);
     return options[idx];
   }

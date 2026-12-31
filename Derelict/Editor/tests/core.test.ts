@@ -228,3 +228,17 @@ describe('EditorCore basics', () => {
     assert.equal(state.tokens[0].rot, 90);
   });
 });
+
+it('restores only mission flags, saves enabled rules and resets on New', () => {
+  const api = {
+    importBoardText: () => ({ rules: { finite_aliens: true, no_lurk: true, turn: 6 } }),
+    exportBoardText: (_s: BoardState, _name: string, extras: unknown) => JSON.stringify(extras),
+  } as unknown as BoardStateAPI;
+  const core = new EditorCore(api, makeState());
+  core.loadMission('mission: Test');
+  assert.deepEqual(core.flags, { no_blip_2s: false, finite_aliens: true, no_lurk: true });
+  core.flags.no_lurk = false;
+  assert.deepEqual(JSON.parse(core.saveMission()), { rules: { finite_aliens: true } });
+  core.clearBoard();
+  assert.deepEqual(JSON.parse(core.saveMission()), { rules: {} });
+});
