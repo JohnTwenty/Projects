@@ -1,3 +1,4 @@
+import { alienView } from './alienView.js';
 import { Game } from "./index.js";
 import { parseSegmentDefs } from "./segments.js";
 
@@ -368,7 +369,8 @@ async function init() {
           messageBox: (msg: string) => game.messageBox(msg),
           log: (msg: string, color?: string) => game.log(msg, color),
         })
-      : new Players.RandomAI();
+      : new Players.AlienAI(() =>
+          alienView(board, rules.supply.units, Rules.marineHasLineOfSight));
     game = new Game(board, renderer, rules, p1, p2, {
       container: wrap,
       reserves: () => rules.supply.entries.map((entry: any) => ({
