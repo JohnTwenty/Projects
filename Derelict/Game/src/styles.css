@@ -180,3 +180,34 @@ html, body {
 .reserve-fan.compact { width: 22px; height: 22px; justify-content: center; }
 .reserve-fan.compact img { display: none; }
 .reserve-fan.compact strong { margin: 0; }
+
+#playback-speed { margin-left: auto; align-self: center; }
+.playback {
+  position: absolute;
+  z-index: 9;
+  box-sizing: border-box;
+  pointer-events: none;
+  color: #61ffcf;
+  outline: 3px solid currentColor;
+  outline-offset: -3px;
+}
+.playback.shot { color: #ffcb58; }
+.playback > span {
+  position: absolute;
+  top: -24px;
+  background: #10171c;
+  white-space: nowrap;
+  padding: 3px 7px;
+  font: bold 14px system-ui, sans-serif;
+  border-radius: 4px;
+}
+.playback.shot > div {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  height: 3px;
+  transform-origin: left center;
+  background: currentColor;
+  box-shadow: 0 0 5px #ff7000;
+}
+.modal p { line-height: 1.5; }

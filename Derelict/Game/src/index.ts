@@ -79,8 +79,14 @@ export class Game implements GameApi {
         const dlg = document.createElement("div");
         dlg.className = "modal";
         const heading = document.createElement("h2");
-        heading.textContent = options[0].privateMessage ?? "Choose";
+        const reroll = options.find(o => String(o.action) === 'reroll');
+        heading.textContent = reroll ? 'Reroll or accept?' : options[0].privateMessage ?? "Choose";
         dlg.appendChild(heading);
+        if (reroll?.privateMessage) {
+          const explanation = document.createElement('p');
+          explanation.textContent = reroll.privateMessage;
+          dlg.appendChild(explanation);
+        }
         const btnRow = document.createElement("div");
         btnRow.className = "actions";
         const cleanup = () => {
@@ -485,12 +491,10 @@ export class Game implements GameApi {
         }
       }
 
-      const turnRightOpt = options.find(
-        (o) => o.type === "action" && o.action === "turnRight" && o.coord,
-      );
-      if (turnRightOpt && turnRightOpt.coord) {
-        addTurnHighlight(turnRightOpt.coord);
-      }
+      // Free orientation has a facing target even outside normal activation.
+      const selected = options.find(o => o.activeCoord)?.activeCoord ??
+        options.find(o => o.action === 'turnRight')?.coord;
+      if (selected) addTurnHighlight(selected);
 
       const clearReserves = showReserves(container, cellToRect, this.ui?.reserves?.() ?? [],
         options, alien, c => this.board.getCellType?.(c) !== 1 &&

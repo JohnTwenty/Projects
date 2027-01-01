@@ -344,7 +344,7 @@ If one side has rolled a higher result on any of its dice than the highest resul
 If both sides have the same highest die roll desult, then the assault is tied.
 
 When a marine of specific token types marine_sarge or marine_hammer is facing directly toward an alien, whether as attacker or defender, and did not win the assault, it must be offered the choice to re-roll the alien's highest scoring die or accept the outcome.
-After a potential re-roll the win or tie situation is re-evaluated.
+Before each reroll choice, show the current highest modified scores and the outcome if the dice stand. Log acceptance or record the replacement roll and the updated dice. Re-evaluate the outcome before offering any further reroll.
 After this first potential re-roll, when a marine is on guard (it has a guard token in its cell), and it has not won the assault, it must be offered the choice to re-roll all its dice for a second chance, or accept the outcome.  
 After a potential re-roll the win or tie situation is re-evaluated, and now the results are final:
 

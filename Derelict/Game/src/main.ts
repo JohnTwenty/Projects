@@ -1,3 +1,4 @@
+import { Playback } from './playback.js';
 import { alienView } from './alienView.js';
 import { Game } from "./index.js";
 import { parseSegmentDefs } from "./segments.js";
@@ -93,6 +94,17 @@ async function init() {
   const editorBtn = document.createElement("button");
   editorBtn.textContent = "Editor";
   btnBar.appendChild(editorBtn);
+
+  const speedLabel = createEl('label');
+  speedLabel.id = 'playback-speed';
+  speedLabel.hidden = true;
+  const speed = createEl('select');
+  for (const [name, value] of [['Normal','1'], ['Slow','2'], ['Fast','0.4'], ['Instant','0']]) {
+    speed.add(new Option(name, value));
+  }
+  speedLabel.append('Alien speed ', speed);
+  btnBar.append(speedLabel);
+  let playback: Playback | undefined;
 
   const main = document.createElement("div");
   main.id = "main";
@@ -339,6 +351,15 @@ async function init() {
         ? mission.rules.flamerFuel
         : undefined;
     const initFlamerFuel = rawFlamerFuel;
+    playback?.dispose();
+    speedLabel.hidden = twoPlayer;
+    const cellToRect = (coord: any) => rendererCore.boardToScreen(coord, viewport);
+    const replay: Playback | undefined = twoPlayer ? undefined : new Playback(wrap, speed, cellToRect,
+      id => {
+        const unit = rules.supply.units.find((u: any) => u.instanceId === id);
+        return rules.supply.entries.find((e: any) => e.instanceId === unit?.entryId)?.cells[0];
+      });
+    playback = replay;
     const rules = new Rules.BasicRules(
       board,
       () => renderer.render(board),
@@ -354,6 +375,7 @@ async function init() {
         flamerFuel: initFlamerFuel,
       },
       logMessage,
+      replay?.overwatch.bind(replay),
     );
     currentRules = rules;
     updateStatus(rules.getState());
@@ -369,14 +391,14 @@ async function init() {
           messageBox: (msg: string) => game.messageBox(msg),
           log: (msg: string, color?: string) => game.log(msg, color),
         })
-      : new Players.AlienAI(() =>
-          alienView(board, rules.supply.units, Rules.marineHasLineOfSight));
+      : replay!.player(new Players.AlienAI(() =>
+          alienView(board, rules.supply.units, Rules.marineHasLineOfSight)));
     game = new Game(board, renderer, rules, p1, p2, {
       container: wrap,
       reserves: () => rules.supply.entries.map((entry: any) => ({
         entry, units: rules.supply.at(entry.instanceId),
       })),
-      cellToRect: (coord: any) => rendererCore.boardToScreen(coord, viewport),
+      cellToRect,
       buttons: {
         activate: btnActivate,
         move: btnMove,
@@ -406,6 +428,7 @@ async function init() {
         });
       }
     } catch (e) {
+      if (currentGame !== game) return;
       await new Promise<void>((resolve) => {
         const body = createEl("div");
         body.textContent = String(e);
@@ -540,6 +563,7 @@ async function init() {
         label: "OK",
         onClick: () => {
           ref.close();
+          playback?.dispose();
           currentGame?.dispose();
           currentGame = null;
           currentState = null;

@@ -53,6 +53,7 @@ export class BasicRules implements Rules {
       flamerFuel?: number;
     },
     private onLog?: (message: string, color?: string) => void,
+    private onOverwatch?: (shooter: Coord, target: Coord, result?: string) => Promise<void>,
   ) {
     const { no_blip_2s = false, finite_aliens = false, no_lurk = false } = initialState ?? {};
     this.supply = new Reinforcements(board, { no_blip_2s, finite_aliens, no_lurk }, initialState?.reinforcements);
@@ -417,6 +418,7 @@ export class BasicRules implements Rules {
             {
               type: 'action',
               action: 'reroll' as any,
+              privateMessage: `Accept to keep ${result} command point${result === 1 ? '' : 's'}. A reroll replaces this roll, even if lower.`,
               apCost: 0,
               apRemaining: 0,
               commandPointsRemaining: result,
@@ -472,6 +474,7 @@ export class BasicRules implements Rules {
         this.onLog?.(
           `${marine.type} on overwatch fires at ${alien.type} in (${targetCoord.x}, ${targetCoord.y})`,
         );
+        await this.onOverwatch?.(marine.cells[0], targetCoord);
         const lastTarget = this.overwatchHistory.get(marine.instanceId);
         const sustained = lastTarget === targetId;
         const threshold = sustained ? 5 : 6;
@@ -495,6 +498,10 @@ export class BasicRules implements Rules {
           }
         } else {
           this.onLog?.('Shot misses');
+        }
+        if (this.onOverwatch) {
+          if (hit) this.onChange?.(this.board);
+          await this.onOverwatch(marine.cells[0], targetCoord, hit ? 'Hit' : 'Miss');
         }
         const jammed = rolls.length >= 2 && rolls[0] === rolls[1];
         const marineCoord = { ...marine.cells[0] };
@@ -711,7 +718,7 @@ export class BasicRules implements Rules {
       });
 
       const actionChoices: Choice[] = [
-        { type: 'action', action: 'pass', apCost: 0, apRemaining: lurking ? 6 : apRemaining },
+        { type: 'action', action: 'pass', activeCoord: active?.cells[0], apCost: 0, apRemaining: lurking ? 6 : apRemaining },
       ];
       if (active) {
         const moves = getMoveOptions(this.board, active);
@@ -1290,119 +1297,56 @@ export class BasicRules implements Rules {
                 let alienRolls = rollDice(alienDice);
                 this.onLog?.(`Marine rolls: ${formatRolls(marineRolls)}`);
                 this.onLog?.(`Alien rolls: ${formatRolls(alienRolls)}`);
-                if (marineFacing) {
-                  let modified = false;
-                  if (marine.type === 'marine_hammer') {
-                    marineRolls = marineRolls.map((r) => r + 2);
-                    this.onLog?.('Hammer adds +2 to marine rolls');
-                    modified = true;
-                  }
-                  if (marine.type === 'marine_claws') {
-                    marineRolls = marineRolls.map((r) => r + 1);
-                    this.onLog?.('Claws add +1 to marine rolls');
-                    modified = true;
-                  }
-                  if (marine.type === 'marine_sarge') {
-                    marineRolls = marineRolls.map((r) => r + 1);
-                    this.onLog?.('Sarge adds +1 to marine rolls');
-                    modified = true;
-                  }
-                  if (modified)
-                    this.onLog?.(
-                      `Modified marine rolls: ${formatRolls(marineRolls)}`,
-                    );
-                }
-                let attackerRolls = marineIsAttacker ? marineRolls : alienRolls;
-                let defenderRolls = marineIsAttacker ? alienRolls : marineRolls;
-                const evaluate = () => {
-                  const maxA = attackerRolls.length
-                    ? Math.max(...attackerRolls)
-                    : 0;
-                  const maxD = defenderRolls.length
-                    ? Math.max(...defenderRolls)
-                    : 0;
-                  if (maxA > maxD) return 'attacker';
-                  if (maxD > maxA) return 'defender';
-                  return 'tie';
+                const applyModifiers = (dice: number[]) => {
+                  const bonus = marine.type === 'marine_hammer' ? 2 :
+                    ['marine_claws', 'marine_sarge'].includes(marine.type) ? 1 : 0;
+                  if (!marineFacing || !bonus) return dice;
+                  const name = marine.type === 'marine_hammer' ? 'Hammer' :
+                    marine.type === 'marine_claws' ? 'Claws' : 'Sarge';
+                  const modified = dice.map(r => r + bonus);
+                  this.onLog?.(`${name} adds +${bonus} to marine rolls`);
+                  this.onLog?.(`Modified marine rolls: ${formatRolls(modified)}`);
+                  return modified;
                 };
-                let outcome = evaluate();
-                const marineHasGuard = this.board.tokens.some(
-                  (t) =>
-                    t.type === 'guard' &&
-                    t.cells.some((c) => sameCoord(c, marine.cells[0])),
-                );
-                const marineWon = () =>
-                  (marineIsAttacker && outcome === 'attacker') ||
-                  (!marineIsAttacker && outcome === 'defender');
-                if (
-                  marineFacing &&
-                  marine.type === 'marine_sarge' &&
-                  !marineWon()
-                ) {
-                  this.onLog?.(
-                    'Sarge may reroll the highest alien die or accept the result',
-                  );
+                marineRolls = applyModifiers(marineRolls);
+                const evaluate = () => {
+                  const m = Math.max(0, ...marineRolls);
+                  const a = Math.max(0, ...alienRolls);
+                  if (m === a) return 'tie';
+                  return (m > a) === marineIsAttacker ? 'attacker' : 'defender';
+                };
+                const marineWon = () => evaluate() === (marineIsAttacker ? 'attacker' : 'defender');
+                const marineHasGuard = hasTokenAt(this.board, 'guard', marine.cells[0]);
+                const requestReroll = async (ability: string, dice: string) => {
+                  const result = evaluate() === 'tie' ? 'the assault is tied' : 'the marine is killed';
+                  const scores = `Marine ${Math.max(0, ...marineRolls)} vs alien ${Math.max(0, ...alienRolls)}.`;
+                  const prompt = `${scores} Without a reroll, ${result}. ${ability} can reroll ${dice}.`;
+                  this.onLog?.(prompt);
                   const choice = await marinePlayer.choose([
-                    { type: 'action', action: 'reroll' as any, apCost: 0, apRemaining },
+                    { type: 'action', action: 'reroll' as any, privateMessage: prompt, apCost: 0, apRemaining },
                     { type: 'action', action: 'accept' as any, apCost: 0, apRemaining },
                   ]);
-                  const cAct = choice.action as string;
-                  if (cAct === 'reroll' && alienRolls.length > 0) {
-                    this.onLog?.('Sarge rerolls highest alien die');
-                    alienRolls.sort((a, b) => b - a);
-                    alienRolls[0] = rollDice(1)[0];
-                    alienRolls.sort((a, b) => b - a);
-                    this.onLog?.(
-                      `Alien rolls become: ${formatRolls(alienRolls)}`,
-                    );
-                    attackerRolls = marineIsAttacker
-                      ? marineRolls
-                      : alienRolls;
-                    defenderRolls = marineIsAttacker
-                      ? alienRolls
-                      : marineRolls;
-                    outcome = evaluate();
-                  }
+                  if (String(choice.action) === 'reroll') return true;
+                  this.onLog?.(`${ability} accepts the current rolls. ${scores}`);
+                  return false;
+                };
+                if (marineFacing && marine.type === 'marine_sarge' && !marineWon() &&
+                    alienRolls.length && await requestReroll('Sarge', 'the highest alien die')) {
+                  const old = alienRolls[0];
+                  const replacement = rollDice(1)[0];
+                  alienRolls[0] = replacement;
+                  alienRolls.sort((a, b) => b - a);
+                  this.onLog?.(`Sarge rerolls the highest alien die from ${old} to ${replacement}.`);
+                  this.onLog?.(`Alien rolls after reroll: ${formatRolls(alienRolls)}`);
                 }
-                if (marineFacing && marineHasGuard && !marineWon()) {
-                  this.onLog?.(
-                    'Marine on guard may reroll all dice or accept the result',
-                  );
-                  const choice = await marinePlayer.choose([
-                    { type: 'action', action: 'reroll' as any, apCost: 0, apRemaining },
-                    { type: 'action', action: 'accept' as any, apCost: 0, apRemaining },
-                  ]);
-                  const cAct2 = choice.action as string;
-                  if (cAct2 === 'reroll') {
-                    this.onLog?.('Guard rerolls all marine dice');
-                    marineRolls = rollDice(marineDice);
-                    this.onLog?.(`Marine reroll: ${formatRolls(marineRolls)}`);
-                    if (marineFacing) {
-                      if (marine.type === 'marine_hammer') {
-                        marineRolls = marineRolls.map((r) => r + 2);
-                        this.onLog?.('Hammer adds +2 to marine rolls');
-                      }
-                      if (marine.type === 'marine_claws') {
-                        marineRolls = marineRolls.map((r) => r + 1);
-                        this.onLog?.('Claws add +1 to marine rolls');
-                      }
-                      if (marine.type === 'marine_sarge') {
-                        marineRolls = marineRolls.map((r) => r + 1);
-                        this.onLog?.('Sarge adds +1 to marine rolls');
-                      }
-                      this.onLog?.(
-                        `Modified marine rolls: ${formatRolls(marineRolls)}`,
-                      );
-                    }
-                    attackerRolls = marineIsAttacker
-                      ? marineRolls
-                      : alienRolls;
-                    defenderRolls = marineIsAttacker
-                      ? alienRolls
-                      : marineRolls;
-                    outcome = evaluate();
-                  }
+                if (marineFacing && marineHasGuard && !marineWon() &&
+                    await requestReroll('Guard', 'all marine dice')) {
+                  this.onLog?.('Guard rerolls all marine dice.');
+                  marineRolls = rollDice(marineDice);
+                  this.onLog?.(`Marine reroll: ${formatRolls(marineRolls)}`);
+                  marineRolls = applyModifiers(marineRolls);
                 }
+                const outcome = evaluate();
                 if (outcome === 'attacker') {
                   this.onLog?.('Attacker wins assault');
                   if (isMarine(target)) {
