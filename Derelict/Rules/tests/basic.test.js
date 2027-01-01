@@ -1015,6 +1015,7 @@ test('marine can spend command point to immediately unjam after overwatch jam', 
     ],
   };
   const logs = [];
+  const reactions = [];
   const rules = new BasicRules(
     board,
     undefined,
@@ -1024,6 +1025,10 @@ test('marine can spend command point to immediately unjam after overwatch jam', 
       commandPoints: 2,
     },
     (msg) => logs.push(msg),
+    async (shooter, target, result) => {
+      await Promise.resolve();
+      reactions.push({ shooter, target, result });
+    },
   );
   rules.validate(board);
 
@@ -1041,6 +1046,9 @@ test('marine can spend command point to immediately unjam after overwatch jam', 
     choose: async (options) => {
       const unjamOpt = options.find((o) => o.action === 'unjam');
       if (unjamOpt) {
+        assert.deepEqual(reactions.map(r => r.result), [undefined, 'Miss']);
+        assert.deepEqual(reactions[0].shooter, { x: 0, y: 0 });
+        assert.deepEqual(reactions[0].target, { x: 0, y: 1 });
         unjamPrompted = true;
         jamResolved = true;
         return unjamOpt;
@@ -1759,3 +1767,69 @@ test('confirming a forced reveal returns control to the active marine without pa
   }};
   await assert.rejects(rules.runGame(marine, alien), stop);
 });
+
+test('spending the final AP from a command point keeps the marine selected', async () => {
+  const board = {
+    size: 8, segments: [], tokens: [
+      { instanceId: 'm', type: 'marine', rot: 0, cells: [{ x: 2, y: 2 }] },
+      { instanceId: 'a', type: 'alien', rot: 0, cells: [{ x: 7, y: 7 }] },
+    ],
+  };
+  const rules = new BasicRules(board, undefined, undefined, { commandPoints: 2 });
+  const actions = ['activate', 'turnRight', 'turnRight', 'turnRight', 'turnRight', 'command', 'move'];
+  const stop = new Error('marine still selected');
+  const player = { choose: async options => {
+    if (actions.length) {
+      const name = actions.shift();
+      return options.find(o => o.action === name);
+    }
+    const pass = options.find(o => o.action === 'pass');
+    assert.equal(pass.apRemaining, 0);
+    assert.deepEqual(pass.activeCoord, { x: 2, y: 3 });
+    assert.ok(!options.some(o => o.action === 'turnRight'));
+    assert.ok(options.some(o => o.action === 'command'));
+    throw stop;
+  }};
+  await assert.rejects(rules.runGame(player, player), stop);
+});
+
+for (const decision of ['accept', 'reroll']) {
+  test('Sarge and Guard log ' + decision + ' and preview the current assault outcome', async t => {
+    const board = {
+      size: 5, segments: [], tokens: [
+        { instanceId: 'm', type: 'marine_sarge', rot: 0, cells: [{x:1,y:1}] },
+        { instanceId: 'g', type: 'guard', rot: 0, cells: [{x:1,y:1}] },
+        { instanceId: 'a', type: 'alien', rot: 180, cells: [{x:1,y:2}] },
+      ],
+    };
+    const logs = [];
+    const rules = new BasicRules(board, undefined, undefined, { activePlayer: 2 }, m => logs.push(m));
+    const dice = [3,4,3,3,6,6];
+    t.mock.method(Math, 'random', () => (dice.shift() - 0.5) / 6);
+    const prompts = [];
+    const marine = { choose: async options => {
+      prompts.push(options.find(o => o.action === 'reroll').privateMessage);
+      return options.find(o => o.action === decision);
+    }};
+    const stop = new Error('assault over');
+    const moves = ['activate','assault'];
+    const alien = { choose: async options => {
+      if (!moves.length) throw stop;
+      const name = moves.shift();
+      return options.find(o => o.action === name);
+    }};
+    if (decision === 'accept') await assert.rejects(rules.runGame(marine, alien), stop);
+    else await rules.runGame(marine, alien);
+    assert.match(prompts[0], /Marine 4 vs alien 4.*tied.*Sarge/);
+    const log = logs.join('\n').replace(/\x1b\[\d+m/g,'');
+    if (decision === 'accept') {
+      assert.match(prompts[1], /tied.*Guard/);
+      assert.match(log, /Sarge accepts.*Guard accepts.*Assault tied/s);
+      assert.equal(dice.length, 2);
+    } else {
+      assert.match(prompts[1], /Marine 4 vs alien 6.*killed.*Guard/);
+      assert.match(log, /from 4 to 6.*Guard rerolls.*Marine reroll: 6.*Modified marine rolls: 7/s);
+      assert.match(rules.outcome, /Marine victory/);
+    }
+  });
+}

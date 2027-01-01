@@ -84,6 +84,16 @@ test('choose highlights activation options for different token types', async () 
   const result = await promise;
   assert.deepEqual(result, options[1]);
 
+  // The selected marine can receive a command point even without a turn option.
+  const selection = game.choose([
+    { type: 'action', action: 'pass', activeCoord: { x: 0, y: 0 }, apRemaining: 0 },
+    { type: 'action', action: 'command', commandPointsRemaining: 1 },
+  ]);
+  assert.equal(created.at(-1).style.border, '2px solid white');
+  assert.equal(created.at(-1).style.pointerEvents, 'none');
+  ui.buttons.command.listeners.click();
+  assert.equal((await selection).action, 'command');
+
   globalThis.document = origDoc;
 });
 

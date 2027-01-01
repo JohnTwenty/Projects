@@ -68,7 +68,7 @@ The UI of the game page is as follows:
 
 Once the initial boardState is rendered, we call rules.runGame(player1, player2)
 This is an async function which will go on for a long time because it will block on all sorts of Promises.  When it returns, we return to the new game dialog.
-The Rules:runGame() will call the players to make choices.  The computer player will make decisions immediately.
+The Rules:runGame() will call the players to make choices.  The single-player UI shows the computer's actions at the selected Alien speed (Normal, Slow, Fast or Instant). It highlights the action cell, then shows each overwatch shot and its result separately. Hotseat and headless games have no playback delays.
 The human player will of course need to use the UI the GameModule provides to make decisions.  Therefore, when the human player
 is inevitably called on to make a choice, we are unblocked.  This happens by the human player calling a game API this Game module provides.
 This API provides functions, for example: 
@@ -128,3 +128,9 @@ During draws the alien player sees the value and the remaining draw count in the
 Click a fan to inspect its reserve. If every nearby cell is in use, the count appears in a corner of the entry instead. The two rows distinguish blips from revealed aliens. Crossed-out counters have already activated. Select an eligible counter, then click the highlighted entry cell or **Enter · 1 AP**. A lurking blip can instead use **Reveal**. If some aliens will be forfeited, confirm the loss or cancel. Set each alien's facing with the turn controls and **Confirm Facing (N)**.
 
 On a shared screen, only the alien player should view the alien turn. Blip values are hidden on the marine turn and omitted from the shared game log. Save files contain the stack order and private values in plain text.
+
+## Selection and rerolls
+
+Keep a white border around the active counter even at zero AP, including after spending an AP granted by a command point. During free orientation the border identifies the counter being turned.
+
+Reroll dialogs show the current command point roll or the modified assault scores and the outcome without a reroll. The shared log records the choice and any replacement dice.

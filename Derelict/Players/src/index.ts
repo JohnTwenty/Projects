@@ -25,6 +25,7 @@ export interface Choice {
     | 'pass'
     | 'unjam'
     | 'decline';
+  activeCoord?: Coord;
   unitId?: string;
   privateMessage?: string;
   apCost?: number;

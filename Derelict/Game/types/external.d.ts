@@ -39,6 +39,7 @@ declare module 'derelict-players' {
       | 'pass'
       | 'unjam'
       | 'decline';
+    activeCoord?: Coord;
     unitId?: string;
     privateMessage?: string;
     apCost?: number;
