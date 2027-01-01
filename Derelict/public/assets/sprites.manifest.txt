@@ -7,6 +7,9 @@
 marine    assets/images/marine_bolter.png 0  0  0  0  20      0    0
 marine_flame assets/images/marine_flamer.png 0  0  0  0  20   0    0
 marine_sarge assets/images/marine_sarge.png  0  0  0  0  20   0    0
+marine_hammer assets/images/marine_hammer.png 0  0  0  0  20   0    0
+marine_chain assets/images/marine_chain.png  0  0  0  0  20   0    0
+marine_cannon assets/images/marine_cannon.png 0  0  0  0  20   0    0
 alien     assets/images/alien.png         0  0  0  0  20      0    0
 blip_1    assets/images/blip.png          0  0  0  0  15      0    0
 blip_2    assets/images/blip.png          0  0  0  0  15      0    0
