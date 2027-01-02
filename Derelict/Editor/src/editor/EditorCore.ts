@@ -225,7 +225,7 @@ export class EditorCore {
   placeGhost(): { ok: true } | { ok: false; error: string } {
     const g = this._ui.ghost;
     if (!g || !g.cell) return { ok: false, error: 'no-ghost' };
-    if (g.kind === 'token' && g.id === 'alien_entry') {
+    if (g.kind === 'token' && g.id === 'entry_alien') {
       const dest = g.cell;
       if (this.api.getCellType(this.state, dest) !== 1 ||
           this.state.tokens.some(t => t.cells.some((c: Cell) => c.x === dest.x && c.y === dest.y))) {

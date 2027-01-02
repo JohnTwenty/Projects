@@ -35,7 +35,7 @@ function approach(view: AlienView, board: Piece[], from?: Coord) {
   const queue: Coord[] = [];
   const blocked = new Set<string>();
   const penalty = new Map<string, number>();
-  const objective = board.some(p => p.type === 'objective');
+  const objective = board.some(p => p.type === 'objective_flame');
   for (const p of board) {
     if (marine(p) || p.type === 'flame') blocked.add(key(p.cell));
     if (p.type === 'door') penalty.set(key(p.cell), 1);

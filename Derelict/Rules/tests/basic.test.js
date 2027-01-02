@@ -92,7 +92,7 @@ test('marine moves forward when choosing move', async () => {
     segments: [],
     tokens: [
       { instanceId: 'M1', type: 'marine', rot: 0, cells: [{ x: 0, y: 0 }] },
-      { instanceId: 'gate', type: 'alien_entry', rot: 0, cells: [{ x: 4, y: 4 }] },
+      { instanceId: 'gate', type: 'entry_alien', rot: 0, cells: [{ x: 4, y: 4 }] },
     ],
   };
   const rules = new BasicRules(board);
@@ -126,7 +126,7 @@ test('marine_flame moves forward when choosing move', async () => {
     segments: [],
     tokens: [
       { instanceId: 'M1', type: 'marine_flame', rot: 0, cells: [{ x: 0, y: 0 }] },
-      { instanceId: 'gate', type: 'alien_entry', rot: 0, cells: [{ x: 4, y: 4 }] },
+      { instanceId: 'gate', type: 'entry_alien', rot: 0, cells: [{ x: 4, y: 4 }] },
     ],
   };
   const rules = new BasicRules(board);
@@ -266,7 +266,7 @@ test('door action toggles door', async () => {
     tokens: [
       { instanceId: 'M1', type: 'marine', rot: 0, cells: [{ x: 1, y: 1 }] },
       { instanceId: 'D1', type: 'door', rot: 0, cells: [{ x: 1, y: 2 }] },
-      { instanceId: 'gate', type: 'alien_entry', rot: 0, cells: [{ x: 4, y: 4 }] },
+      { instanceId: 'gate', type: 'entry_alien', rot: 0, cells: [{ x: 4, y: 4 }] },
     ],
   };
   const rules = new BasicRules(board);
@@ -304,7 +304,7 @@ test('blocked open door not offered', async () => {
       { instanceId: 'M1', type: 'marine', rot: 0, cells: [{ x: 1, y: 1 }] },
       { instanceId: 'M2', type: 'marine', rot: 0, cells: [{ x: 1, y: 2 }] },
       { instanceId: 'D1', type: 'dooropen', rot: 0, cells: [{ x: 1, y: 2 }] },
-      { instanceId: 'gate', type: 'alien_entry', rot: 0, cells: [{ x: 4, y: 4 }] },
+      { instanceId: 'gate', type: 'entry_alien', rot: 0, cells: [{ x: 4, y: 4 }] },
     ],
   };
   const rules = new BasicRules(board);
@@ -688,7 +688,7 @@ test('marine backward move costs AP', async () => {
     segments: [],
     tokens: [
       { instanceId: 'M1', type: 'marine', rot: 0, cells: [{ x: 1, y: 1 }] },
-      { instanceId: 'gate', type: 'alien_entry', rot: 0, cells: [{ x: 4, y: 4 }] },
+      { instanceId: 'gate', type: 'entry_alien', rot: 0, cells: [{ x: 4, y: 4 }] },
     ],
   };
   const rules = new BasicRules(board);
@@ -1550,7 +1550,7 @@ test('marine_chain assault destroys door', async () => {
     tokens: [
       { instanceId: 'M1', type: 'marine_chain', rot: 0, cells: [{ x: 0, y: 0 }] },
       { instanceId: 'D1', type: 'door', rot: 0, cells: [{ x: 0, y: 1 }] },
-      { instanceId: 'gate', type: 'alien_entry', rot: 0, cells: [{ x: 4, y: 4 }] },
+      { instanceId: 'gate', type: 'entry_alien', rot: 0, cells: [{ x: 4, y: 4 }] },
     ],
   };
   const rules = new BasicRules(board);
@@ -1631,7 +1631,7 @@ test('marine victory triggers when objective is on fire at end of marine turn', 
       { instanceId: 'M1', type: 'marine', rot: 0, cells: [{ x: 0, y: 0 }] },
       { instanceId: 'flamer', type: 'marine_flame', rot: 0, cells: [{ x: 1, y: 0 }] },
       { instanceId: 'enemy', type: 'alien', rot: 0, cells: [{ x: 4, y: 4 }] },
-      { instanceId: 'OBJ', type: 'objective', rot: 0, cells: [objectiveCell] },
+      { instanceId: 'OBJ', type: 'objective_flame', rot: 0, cells: [objectiveCell] },
     ],
   };
   const logs = [];
@@ -1670,7 +1670,7 @@ test('alien victory triggers when marines are eliminated at end of alien turn', 
     tokens: [
       { instanceId: 'MF', type: 'marine_flame', rot: 0, cells: [{ x: 0, y: 0 }] },
       { instanceId: 'AL', type: 'alien', rot: 0, cells: [{ x: 2, y: 2 }] },
-      { instanceId: 'OBJ', type: 'objective', rot: 0, cells: [{ x: 4, y: 4 }] },
+      { instanceId: 'OBJ', type: 'objective_flame', rot: 0, cells: [{ x: 4, y: 4 }] },
     ],
   };
   const logs = [];
@@ -1718,7 +1718,7 @@ test('dispersed squads alternate across rooms after regular deployment and forfe
     tokens: [
       token('start_marine_1', 0),
       ...[1, 2, 3, 4].flatMap(n => [token('drop_marine_' + n, 7+n), token('marine', 7+n)]),
-      { instanceId: 'gate', type: 'alien_entry', rot: 0, cells: [{ x: 4, y: 4 }] },
+      { instanceId: 'gate', type: 'entry_alien', rot: 0, cells: [{ x: 4, y: 4 }] },
     ],
   };
   const steps = [
@@ -1794,10 +1794,10 @@ test('spending the final AP from a command point keeps the marine selected', asy
 });
 
 for (const decision of ['accept', 'reroll']) {
-  test('Sarge and Guard log ' + decision + ' and preview the current assault outcome', async t => {
+  test('Parry and Guard log ' + decision + ' and preview the current assault outcome', async t => {
     const board = {
       size: 5, segments: [], tokens: [
-        { instanceId: 'm', type: 'marine_sarge', rot: 0, cells: [{x:1,y:1}] },
+        { instanceId: 'm', type: 'marine_sword', rot: 0, cells: [{x:1,y:1}] },
         { instanceId: 'g', type: 'guard', rot: 0, cells: [{x:1,y:1}] },
         { instanceId: 'a', type: 'alien', rot: 180, cells: [{x:1,y:2}] },
       ],
@@ -1820,11 +1820,11 @@ for (const decision of ['accept', 'reroll']) {
     }};
     if (decision === 'accept') await assert.rejects(rules.runGame(marine, alien), stop);
     else await rules.runGame(marine, alien);
-    assert.match(prompts[0], /Marine 4 vs alien 4.*tied.*Sarge/);
+    assert.match(prompts[0], /Marine 4 vs alien 4.*tied.*Parry/);
     const log = logs.join('\n').replace(/\x1b\[\d+m/g,'');
     if (decision === 'accept') {
       assert.match(prompts[1], /tied.*Guard/);
-      assert.match(log, /Sarge accepts.*Guard accepts.*Assault tied/s);
+      assert.match(log, /Parry accepts.*Guard accepts.*Assault tied/s);
       assert.equal(dice.length, 2);
     } else {
       assert.match(prompts[1], /Marine 4 vs alien 6.*killed.*Guard/);

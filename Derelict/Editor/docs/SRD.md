@@ -75,4 +75,4 @@ Provide a browser-based **mission editor** for the Derelict game, separated from
 
 Use **Edit Mission Data** to toggle **No blip_2s**, **Finite aliens**, and **No Lurk** independently. Apply changes before saving. Only enabled flags are written under `rules` as `no_blip_2s: true`, `finite_aliens: true`, and `no_lurk: true`. New missions start with all three disabled. Loading a mission restores its flags without importing its live game state.
 
-Place an `alien_entry` marker on an empty floor cell. Its facing determines where the reserve fan appears. The game supplies the reserve automatically. Legacy `lurk` markers are ignored.
+Place an `entry_alien` marker on an empty floor cell. Its facing determines where the reserve fan appears. The game supplies the reserve automatically. Legacy `lurk` markers are ignored.

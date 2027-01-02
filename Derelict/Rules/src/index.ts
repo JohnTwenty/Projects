@@ -119,7 +119,7 @@ export class BasicRules implements Rules {
     const eliminated = !tokens.some(t => isBlip(t) || t.type === 'alien') &&
       !this.supply.units.length && !this.supply.possible;
     const objectiveCells = tokens
-      .filter((t) => t.type === 'objective')
+      .filter((t) => t.type === 'objective_flame')
       .flatMap((t) => t.cells);
     const objectiveOnFire = objectiveCells.some((cell) =>
       tokens.some(
@@ -418,11 +418,11 @@ export class BasicRules implements Rules {
         const hasLeader = this.board.tokens.some(
           (t) =>
             isMarine(t) &&
-            (t.type === 'marine_sarge' || t.type === 'marine_hammer'),
+            (t.type === 'marine_sword' || t.type === 'marine_hammer'),
         );
         if (hasLeader) {
           this.onLog?.(
-            'Sarge or Hammer present; marine player may reroll the command point die',
+            'A sword or hammer marine is present. The marine player may reroll the command point die.',
           );
           const choice = await p1.choose([
             {
@@ -1173,7 +1173,7 @@ export class BasicRules implements Rules {
                       boardChanged = true;
                     }
                   }
-                  if (newFlameCells.some(c => hasTokenAt(this.board, 'objective', c))) {
+                  if (newFlameCells.some(c => hasTokenAt(this.board, 'objective_flame', c))) {
                     this.onChange?.(this.board);
                     this.checkVictory();
                     return;
@@ -1302,10 +1302,10 @@ export class BasicRules implements Rules {
                 this.onLog?.(`Alien rolls: ${formatRolls(alienRolls)}`);
                 const applyModifiers = (dice: number[]) => {
                   const bonus = marine.type === 'marine_hammer' ? 2 :
-                    ['marine_claws', 'marine_sarge'].includes(marine.type) ? 1 : 0;
+                    ['marine_claws', 'marine_sword'].includes(marine.type) ? 1 : 0;
                   if (!marineFacing || !bonus) return dice;
                   const name = marine.type === 'marine_hammer' ? 'Hammer' :
-                    marine.type === 'marine_claws' ? 'Claws' : 'Sarge';
+                    marine.type === 'marine_claws' ? 'Claws' : 'Sword';
                   const modified = dice.map(r => r + bonus);
                   this.onLog?.(`${name} adds +${bonus} to marine rolls`);
                   this.onLog?.(`Modified marine rolls: ${formatRolls(modified)}`);
@@ -1333,13 +1333,13 @@ export class BasicRules implements Rules {
                   this.onLog?.(`${ability} accepts the current rolls. ${scores}`);
                   return false;
                 };
-                if (marineFacing && marine.type === 'marine_sarge' && !marineWon() &&
-                    alienRolls.length && await requestReroll('Sarge', 'the highest alien die')) {
+                if (marineFacing && marine.type === 'marine_sword' && !marineWon() &&
+                    alienRolls.length && await requestReroll('Parry', 'the highest alien die')) {
                   const old = alienRolls[0];
                   const replacement = rollDice(1)[0];
                   alienRolls[0] = replacement;
                   alienRolls.sort((a, b) => b - a);
-                  this.onLog?.(`Sarge rerolls the highest alien die from ${old} to ${replacement}.`);
+                  this.onLog?.(`Parry rerolls the highest alien die from ${old} to ${replacement}.`);
                   this.onLog?.(`Alien rolls after reroll: ${formatRolls(alienRolls)}`);
                 }
                 if (marineFacing && marineHasGuard && !marineWon() &&
@@ -2152,7 +2152,7 @@ function getMarineWeapon(type: string): 'bolter' | 'cannon' | 'flamer' | 'none' 
   switch (type) {
     case 'marine':
     case 'marine_chain':
-    case 'marine_sarge':
+    case 'marine_sword':
     case 'marine_axe':
       return 'bolter';
     case 'marine_flame':

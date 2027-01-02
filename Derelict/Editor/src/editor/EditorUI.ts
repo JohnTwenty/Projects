@@ -74,7 +74,7 @@ export class EditorUI {
       if (this.core.ui.ghost) {
         this.core.setGhostCell(cell);
         const res = this.core.placeGhost();
-        if (!res.ok && this.core.ui.ghost?.id === 'alien_entry') {
+        if (!res.ok && this.core.ui.ghost?.id === 'entry_alien') {
           const message = createEl('p');
           message.textContent = res.error;
           const dialog = showModal('Cannot place entry', message, [
