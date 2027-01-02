@@ -50,16 +50,16 @@ instances:
   seg-1798582338074: T_junction_3x3 pos=(4,39) rot=180
 
 tokens:
-  tok-1798582348512: alien_entry pos=(5,41) rot=0
-  tok-1798582363896: alien_entry pos=(8,41) rot=0
-  tok-1798582364961: alien_entry pos=(11,41) rot=0
-  tok-1798582372226: alien_entry pos=(4,40) rot=90
-  tok-1798582377320: alien_entry pos=(12,40) rot=270
-  tok-1798582391527: alien_entry pos=(32,8) rot=270
-  tok-1798582394189: alien_entry pos=(32,5) rot=270
-  tok-1798582395138: alien_entry pos=(32,2) rot=270
-  tok-1798582400797: alien_entry pos=(31,1) rot=180
-  tok-1798582406084: alien_entry pos=(31,9) rot=0
+  tok-1798582348512: entry_alien pos=(5,41) rot=0
+  tok-1798582363896: entry_alien pos=(8,41) rot=0
+  tok-1798582364961: entry_alien pos=(11,41) rot=0
+  tok-1798582372226: entry_alien pos=(4,40) rot=90
+  tok-1798582377320: entry_alien pos=(12,40) rot=270
+  tok-1798582391527: entry_alien pos=(32,8) rot=270
+  tok-1798582394189: entry_alien pos=(32,5) rot=270
+  tok-1798582395138: entry_alien pos=(32,2) rot=270
+  tok-1798582400797: entry_alien pos=(31,1) rot=180
+  tok-1798582406084: entry_alien pos=(31,9) rot=0
   tok-1798582446646: door pos=(17,2) rot=0
   tok-1798582451434: door pos=(21,2) rot=0
   tok-1798582460499: door pos=(26,5) rot=0

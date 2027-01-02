@@ -209,7 +209,7 @@ version: 1
 type=door notes="standard door token"
 type=marine notes="boarded-armored miniature"
 type=blip_1
-type=objective notes="mission objective marker"
+type=objective_flame notes="mission objective marker"
 ```
 
 ## Mission (board state) — Text Format (mission.parse.ts / mission.serialize.ts)
@@ -361,7 +361,7 @@ version: 1
 type=door
 type=marine
 type=blip_1
-type=objective
+type=objective_flame
 ```
 
 **fixtures/mission.txt**

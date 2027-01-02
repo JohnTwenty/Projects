@@ -4,7 +4,7 @@ import { BasicRules, canEnter } from '../dist/src/index.js';
 import { Reinforcements } from '../dist/src/reinforcements.js';
 
 const piece = (type, x, y, instanceId = type) => ({ type, instanceId, rot: 0, cells: [{ x, y }] });
-const gate = () => piece('alien_entry', 8, 1, 'east');
+const gate = () => piece('entry_alien', 8, 1, 'east');
 const board = () => ({ size: 15, segments: [], tokens: [piece('marine', 1, 1), gate()] });
 const reserve = (type, id) => ({
   type, instanceId: id, cells: [], entryId: 'east', arrivalTurn: 1, rot: 0,
@@ -147,7 +147,7 @@ test('blocked No Lurk draws do not decide victory until the finite stack is exha
 test('blocked reserve can reveal under marine sight and aliens enter only at their own gate',async () => {
   const b = board();
   b.tokens[0].rot = 270;
-  b.tokens.push(piece('alien_entry',4,10,'other'));
+  b.tokens.push(piece('entry_alien',4,10,'other'));
   const rules = resume(b,[reserve('blip_1','b')],{finite_aliens:true});
   let step = 0;
   await assert.rejects(rules.runGame(passing,{choose:async opts => {
@@ -167,7 +167,7 @@ test('the last flamer shot wins immediately only if it burns the objective', asy
   for (const hit of [true,false]) {
     const b = board();
     b.tokens[0].type = 'marine_flame';
-    b.tokens.push(piece('objective',hit ? 1 : 4,3));
+    b.tokens.push(piece('objective_flame',hit ? 1 : 4,3));
     const rules = new BasicRules(b,undefined,undefined,{flamerFuel:1});
     let step = 0;
     await rules.runGame({choose:async opts => {

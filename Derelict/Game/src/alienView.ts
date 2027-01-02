@@ -12,7 +12,7 @@ export function alienView(
     board.tokens.some(o => o.type === 'overwatch' && same(o.cells[0], t.cells[0])));
   const pieces = board.tokens.map(t => ({ type: t.type, rot: t.rot, cell: { ...t.cells[0] } }));
   const waiting = reserves.flatMap(u => {
-    const gate = board.tokens.find(t => t.type === 'alien_entry' && t.instanceId === u.entryId);
+    const gate = board.tokens.find(t => t.type === 'entry_alien' && t.instanceId === u.entryId);
     return gate ? [{ type: u.type, rot: u.rot, reserveId: u.instanceId, cell: { ...gate.cells[0] } }] : [];
   });
   return {

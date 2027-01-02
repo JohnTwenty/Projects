@@ -2,4 +2,4 @@ version: 1
 type=door
 type=marine
 type=blip_1
-type=objective
+type=objective_flame

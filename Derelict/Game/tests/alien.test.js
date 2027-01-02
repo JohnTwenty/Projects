@@ -9,7 +9,7 @@ import { BasicRules, marineHasLineOfSight } from '../../Rules/dist/src/index.js'
 test('alien view strips private attributes and copies board coordinates', () => {
   const board = { tokens: [
     { type: 'marine', rot: 0, cells: [{x:1,y:1}], attrs: { secret: 42 } },
-    { type: 'alien_entry', instanceId: 'e', rot: 90, cells: [{x:2,y:1}] },
+    { type: 'entry_alien', instanceId: 'e', rot: 90, cells: [{x:2,y:1}] },
   ] };
   const reserves = [{type:'blip_2',rot:90,instanceId:'b',entryId:'e',cells:[]}];
   const view = alienView(board,reserves,marineHasLineOfSight);

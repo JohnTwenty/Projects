@@ -56,7 +56,7 @@ Check for elimination after resolving any action or reinforcement draw that coul
 
 ### Special victory condition — Burn the objective
 
-In a mission with an `objective` token, the marines also win immediately when a flame token is placed on that cell, even if aliens or blips remain or further reinforcements are possible. This applies even on the flamer's last shot.
+In a mission with an `objective_flame` token, the marines also win immediately when a flame token is placed on that cell, even if aliens or blips remain or further reinforcements are possible. This applies even on the flamer's last shot.
 
 In these missions, the aliens win immediately if the flamer marine (`marine_flame`) is destroyed or the flamer runs out of fuel while the objective remains unburned. Resolve the flamer's final shot before checking for an alien victory.
 
@@ -91,7 +91,7 @@ Note that removing flame tokens changes lines of sight, which may result in invo
 
 Next, a die is rolled to determine the number of command points available to the marine player.
 
-When a marine of specific token types marine_sarge or marine_hammer is present on the board, the marine player is given the option to roll again.  If the marine player re-rolls, the result of the second roll must be used as the number of command points, even if it is lower than the initial roll.
+When a marine of specific token types marine_sword or marine_hammer is present on the board, the marine player is given the option to roll again.  If the marine player re-rolls, the result of the second roll must be used as the number of command points, even if it is lower than the initial roll.
 
 For the rest of the marine turn, the marine player may activate marines and perform game actions with them, until the decision to pass the turn to the alien player.
 
@@ -99,7 +99,7 @@ For the rest of the marine turn, the marine player may activate marines and perf
 
 At the start of each alien turn, the alien player draws reinforcement blips one at a time. Unless the mission specifies otherwise, the alien player draws four blips on the first turn and two on each subsequent turn, subject to availability. See [Drawing Reinforcement Blips](#drawing-reinforcement-blips) for how to draw each blip token.
 
-Unless [No Lurk](#no-lurk) applies, the alien player assigns each drawn blip to a reserve by clicking an `alien_entry` cell with room for a blip in its reserve. Add the blip to that reserve and record the current alien turn as its arrival turn. A blocked entry can still receive reinforcements. If no reserve has room, forfeit the drawn blip and set it aside with the other blips out of play.
+Unless [No Lurk](#no-lurk) applies, the alien player assigns each drawn blip to a reserve by clicking an `entry_alien` cell with room for a blip in its reserve. Add the blip to that reserve and record the current alien turn as its arrival turn. A blocked entry can still receive reinforcements. If no reserve has room, forfeit the drawn blip and set it aside with the other blips out of play.
 
 After all available reinforcement draws and placements have been resolved, the alien player may activate aliens or blips and perform game actions with them, until the decision to pass the turn to the marine player.
 
@@ -107,13 +107,13 @@ After all available reinforcement draws and placements have been resolved, the a
 
 When this special rule applies, no unit may lurk. Skip entry reserves and resolve each reinforcement immediately after drawing it, before drawing the next blip.
 
-Check every `alien_entry` cell using all [blip entry restrictions](#blip-or-alien-entry-action), including the six-cell Manhattan distance check for newly drawn reinforcements. If any cell is legal, the alien player must choose one. The blip spends **1 AP** to enter that cell directly. It occupies the cell for subsequent draws and has **5 AP remaining** when activated after reinforcement placement. It cannot reveal before entry or act between draws.
+Check every `entry_alien` cell using all [blip entry restrictions](#blip-or-alien-entry-action), including the six-cell Manhattan distance check for newly drawn reinforcements. If any cell is legal, the alien player must choose one. The blip spends **1 AP** to enter that cell directly. It occupies the cell for subsequent draws and has **5 AP remaining** when activated after reinforcement placement. It cannot reveal before entry or act between draws.
 
 If no entry is legal, discard the blip as if killed. Set it aside with the other blips out of play. This uses one reinforcement draw and grants no replacement. Continue with any remaining draws. The usual [stack rules](#drawing-reinforcement-blips) apply, so discarded blips can return in a reshuffle unless **Finite aliens** prevents it.
 
 ### Entry reserves
 
-To create an entry, the map author places one `alien_entry` token on an empty, traversable cell. No additional staging cells or surrounding free space are required. Ignore legacy `lurk` markers when loading a mission and omit them from newly saved maps.
+To create an entry, the map author places one `entry_alien` token on an empty, traversable cell. No additional staging cells or surrounding free space are required. Ignore legacy `lurk` markers when loading a mission and omit them from newly saved maps.
 
 Each entry owns an off-board reserve keyed by the entry token's instance ID. It starts empty and can hold **up to three blips and up to three revealed aliens** at once. A blip takes one blip slot regardless of value. Units in the reserve are lurking. They occupy no board cells, do not block movement or sight, and cannot be targeted or affected by fire on the entry cell. They cannot transfer to another reserve.
 
@@ -280,7 +280,7 @@ When the involuntary reveal(s) are complete, the game continues from where it le
 
 ## Blip or Alien Entry Action
 
-An activated blip or alien may spend **1 AP** to enter from its reserve onto the cell containing that reserve's `alien_entry` token. This is the only way a lurking unit can enter the map. Entry is a distinct action. It does not require a clear path or grant movement bonuses. If the destination is blocked, do not offer entry. Never substitute another entry for a unit in a reserve. Under [No Lurk](#no-lurk), a newly drawn blip instead checks all entries before activation.
+An activated blip or alien may spend **1 AP** to enter from its reserve onto the cell containing that reserve's `entry_alien` token. This is the only way a lurking unit can enter the map. Entry is a distinct action. It does not require a clear path or grant movement bonuses. If the destination is blocked, do not offer entry. Never substitute another entry for a unit in a reserve. Under [No Lurk](#no-lurk), a newly drawn blip instead checks all entries before activation.
 
 **Both blips and revealed aliens.** Entry is blocked if the destination contains a flame token, a closed door, a marine, a blip or an alien. Check the destination each time entry is considered.
 
@@ -338,14 +338,15 @@ When a marine is facing directly toward an alien, whether as attacker or defende
 |-----------------|----------------------------|
 | marine_hammer   | +2 to marine dice results  |
 | marine_claws    | +1 to marine dice results  |
-| marine_sarge    | +1 to marine dice results  |
+| marine_sword    | +1 to marine dice results  |
 
 If one side has rolled a higher result on any of its dice than the highest result of the other side, then this side is the winner.
 If both sides have the same highest die roll desult, then the assault is tied.
 
-When a marine of specific token types marine_sarge or marine_hammer is facing directly toward an alien, whether as attacker or defender, and did not win the assault, it must be offered the choice to re-roll the alien's highest scoring die or accept the outcome.
+**Parry** is exclusive to the sword wielded by `marine_sword`. If the sergeant faces the alien directly and loses or ties the assault, the marine player may reroll the highest alien die once or accept the result. This applies whether the sergeant attacks or defends.
 Before each reroll choice, show the current highest modified scores and the outcome if the dice stand. Log acceptance or record the replacement roll and the updated dice. Re-evaluate the outcome before offering any further reroll.
-After this first potential re-roll, when a marine is on guard (it has a guard token in its cell), and it has not won the assault, it must be offered the choice to re-roll all its dice for a second chance, or accept the outcome.  
+
+**Guard** applies independently of Parry. After resolving any Parry choice, if a marine with a guard token in its cell faces the alien directly and still loses or ties, the marine player may reroll all marine dice once or accept the result.
 After a potential re-roll the win or tie situation is re-evaluated, and now the results are final:
 
 If the attacker wins, the defender is removed from he board, including any guard, overwatch, or jam tokens in their cell.
@@ -362,7 +363,7 @@ There are three ranged weapons in the game: bolter, cannon, and flamer.  The bel
 |-----------------|---------------|
 | marine          | bolter        |
 | marine_chain    | bolter        |
-| marine_sarge    | bolter        |
+| marine_sword    | bolter        |
 | marine_axe      | bolter        |
 | marine_flame    | flamer        |
 | marine_cannon   | cannon        |
@@ -420,9 +421,6 @@ When the marine player chooses to unjam, the jam token is replaced with an overw
 ## TODO: Add more rules on the following topics in the future
 
 - TODO: cannon ammunition, cannon reload, malfunction
-- TODO: marine-hammer is also sarge and may reroll assaults
-- TODO: marine-sarge should probably be renamed marine-sword for consistency.
-- TODO: rename tokens for consistency, incl. alien_entry to entry_alien, and objective to objective_flame.
 - TODO: marines that saw an alien action via line of sight can also perform one action in the alien turn using command points after every alien action.
 
 

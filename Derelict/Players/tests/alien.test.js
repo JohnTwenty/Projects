@@ -43,7 +43,7 @@ test('prefer the safe flank and open a closed door on the only approach', async 
 });
 
 test('prefer the flamer on an objective mission and avoid a crowded reserve', async () => {
-  const pieces = [piece('marine',0,1),piece('marine_flame',8,1),piece('objective',8,9)];
+  const pieces = [piece('marine',0,1),piece('marine_flame',8,1),piece('objective_flame',8,9)];
   const near = option('deploy',2,1);
   const other = option('deploy',6,1);
   assert.equal(await choose(pieces,[near,other]),other);

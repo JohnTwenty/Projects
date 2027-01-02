@@ -37,7 +37,7 @@ tokens:
   tok-1759074981835: start_marine_1 pos=(5,12) rot=270
   tok-1759074982423: start_marine_1 pos=(6,12) rot=270
   tok-1759074983219: start_marine_1 pos=(7,12) rot=270
-  tok-1759074989065: marine_sarge pos=(1,10) rot=0
+  tok-1759074989065: marine_sword pos=(1,10) rot=0
   tok-1759074992008: marine_flame pos=(1,11) rot=0
   tok-1759074994109: marine pos=(1,12) rot=0
   tok-1759074994664: marine pos=(1,13) rot=0
@@ -47,12 +47,12 @@ tokens:
   tok-1759075070981: door pos=(10,14) rot=90
   tok-1759075132287: door pos=(10,19) rot=90
   tok-1759075172681: door pos=(13,21) rot=0
-  tok-1759075177656: alien_entry pos=(14,22) rot=0
-  tok-1759075179609: alien_entry pos=(14,20) rot=180
+  tok-1759075177656: entry_alien pos=(14,22) rot=0
+  tok-1759075179609: entry_alien pos=(14,20) rot=180
   tok-1759075298731: door pos=(18,9) rot=0
-  tok-1759075419645: objective pos=(23,1) rot=0
+  tok-1759075419645: objective_flame pos=(23,1) rot=0
   tok-1759075427220: door pos=(23,4) rot=90
-  tok-1759075438137: alien_entry pos=(29,8) rot=180
-  tok-1759075439979: alien_entry pos=(29,13) rot=0
-  tok-1759075545547: alien_entry pos=(22,20) rot=90
-  tok-1759075547967: alien_entry pos=(24,20) rot=270
+  tok-1759075438137: entry_alien pos=(29,8) rot=180
+  tok-1759075439979: entry_alien pos=(29,13) rot=0
+  tok-1759075545547: entry_alien pos=(22,20) rot=90
+  tok-1759075547967: entry_alien pos=(24,20) rot=270

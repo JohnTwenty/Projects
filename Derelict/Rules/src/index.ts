@@ -119,7 +119,7 @@ export class BasicRules implements Rules {
     const eliminated = !tokens.some(t => isBlip(t) || t.type === 'alien') &&
       !this.supply.units.length && !this.supply.possible;
     const objectiveCells = tokens
-      .filter((t) => t.type === 'objective')
+      .filter((t) => t.type === 'objective_flame')
       .flatMap((t) => t.cells);
     const objectiveOnFire = objectiveCells.some((cell) =>
       tokens.some(
@@ -217,6 +217,14 @@ export class BasicRules implements Rules {
     let currentSide: 'marine' | 'alien' = this.activePlayer === 1 ? 'marine' : 'alien';
     let active: TokenInstance | null = null;
     let apRemaining = 0;
+    const position = (cell: Coord) => `(${cell.x}, ${cell.y})`;
+    const spendAP = (actor: TokenInstance, cost: number, description: string) => {
+      apRemaining -= cost;
+      const name = isBlip(actor) ? 'blip' : actor.type;
+      this.onLog?.(
+        `${name} at ${position(actor.cells[0])} ${description} (${cost} AP, ${apRemaining} AP remaining).`,
+      );
+    };
     let lastMove = false;
     let lastAction: 'move' | 'turn' | 'shoot' | null = null;
     let lastShotTargetId: string | null = null;
@@ -384,7 +392,9 @@ export class BasicRules implements Rules {
           } else {
             supply.units.push({ ...unit, entryId: entry.instanceId, arrivalTurn: this.turn });
           }
-          this.onLog?.(direct ? 'A blip enters play for 1 AP.' : 'A blip joins the reserve.');
+          this.onLog?.(direct
+            ? `A blip enters play at ${position(entry.cells[0])} (1 AP, 5 AP remaining).`
+            : `A blip joins the reserve at ${position(entry.cells[0])}.`);
         } else {
           this.onLog?.('No legal placement. Reinforcement discarded.');
         }
@@ -408,11 +418,11 @@ export class BasicRules implements Rules {
         const hasLeader = this.board.tokens.some(
           (t) =>
             isMarine(t) &&
-            (t.type === 'marine_sarge' || t.type === 'marine_hammer'),
+            (t.type === 'marine_sword' || t.type === 'marine_hammer'),
         );
         if (hasLeader) {
           this.onLog?.(
-            'Sarge or Hammer present; marine player may reroll the command point die',
+            'A sword or hammer marine is present. The marine player may reroll the command point die.',
           );
           const choice = await p1.choose([
             {
@@ -681,7 +691,7 @@ export class BasicRules implements Rules {
         const alien = supply.units.find(u => u.instanceId === queue[0]);
         if (alien) await chooseFacing(p2, alien, [
           { type: 'action', action: 'done', unitId: alien.instanceId },
-        ], this.board, this.onChange);
+        ], this.board, this.onChange, 0, this.onLog);
         queue.shift();
       }
     };
@@ -945,7 +955,7 @@ export class BasicRules implements Rules {
         lastTurnWasFree = false;
         this.onChange?.(this.board);
         this.emitStatus(apRemaining);
-        this.onLog?.('Entry costs 1 AP.');
+        this.onLog?.(`${isBlip(active) ? 'Blip' : 'Alien'} enters play at ${position(destination)} (1 AP, 5 AP remaining).`);
         await afterAlienAction();
         continue;
       }
@@ -962,6 +972,7 @@ export class BasicRules implements Rules {
           ]);
           if (decision.action !== 'confirm') continue;
         }
+        this.onLog?.(`Lurking blip reveals ${count} alien(s) in reserve (6 AP, 0 AP remaining).`);
         const rot = lurking.rot;
         supply.remove(lurking);
         lurking = undefined;
@@ -997,7 +1008,7 @@ export class BasicRules implements Rules {
               this.onLog?.('Cannot move into flames from a safe cell');
               break;
             }
-            apRemaining -= action.apCost;
+            spendAP(active, action.apCost, `moves to ${position(action.coord)}`);
             let destroyedByFlames = false;
             if (originHasFlame && targetHasFlame) {
               this.onLog?.(
@@ -1042,7 +1053,7 @@ export class BasicRules implements Rules {
         case 'turnLeft':
           if (active && typeof action.apCost === 'number') {
             active.rot = (((active.rot + 270) % 360) as Rotation);
-            apRemaining -= action.apCost;
+            spendAP(active, action.apCost, `turns left`);
             lastMove = false;
             lastAction = 'turn';
             lastShotTargetId = null;
@@ -1056,7 +1067,7 @@ export class BasicRules implements Rules {
         case 'turnRight':
           if (active && typeof action.apCost === 'number') {
             active.rot = (((active.rot + 90) % 360) as Rotation);
-            apRemaining -= action.apCost;
+            spendAP(active, action.apCost, `turns right`);
             lastMove = false;
             lastAction = 'turn';
             lastShotTargetId = null;
@@ -1095,11 +1106,8 @@ export class BasicRules implements Rules {
                 if (target) {
                   const targetId = target.instanceId;
                   const sustained = previousAction === 'shoot' && lastShotTargetId === targetId;
-                  apRemaining -= shotCost;
+                  spendAP(active, shotCost, `fires bolter at ${target.type} in ${position(targetCoord)}`);
                   lastMove = false;
-                  this.onLog?.(
-                    `${active.type} fires bolter at ${target.type} in (${targetCoord.x}, ${targetCoord.y})`,
-                  );
                   if (shotCost === 0) {
                     this.onLog?.('Bolter shot is free immediately after moving or turning');
                   }
@@ -1132,13 +1140,10 @@ export class BasicRules implements Rules {
                 const targets = getFlamerTargets(this.board, active);
                 const targetInfo = targets.find((t) => sameCoord(t.coord, targetCoord));
                 if (targetInfo) {
-                  apRemaining -= flameCost;
+                  spendAP(active, flameCost, `fires flamer at ${position(targetCoord)}`);
                   lastMove = false;
                   lastAction = 'shoot';
                   lastShotTargetId = null;
-                  this.onLog?.(
-                    `${active.type} fires flamer at (${targetCoord.x}, ${targetCoord.y})`,
-                  );
                   this.flamerFuel = Math.max(0, this.flamerFuel - 1);
                   if (!active.attrs) {
                     active.attrs = {};
@@ -1168,7 +1173,7 @@ export class BasicRules implements Rules {
                       boardChanged = true;
                     }
                   }
-                  if (newFlameCells.some(c => hasTokenAt(this.board, 'objective', c))) {
+                  if (newFlameCells.some(c => hasTokenAt(this.board, 'objective_flame', c))) {
                     this.onChange?.(this.board);
                     this.checkVictory();
                     return;
@@ -1230,13 +1235,11 @@ export class BasicRules implements Rules {
             );
             let assaultExecuted = false;
             if (target) {
-              apRemaining -= action.apCost;
+              spendAP(active, action.apCost,
+                `performs a close assault on ${target.type} at ${position(action.coord)}`);
               lastMove = false;
               assaultExecuted = true;
               if (target.type === 'door' || target.type === 'dooropen') {
-                this.onLog?.(
-                  `${active.type} assaults ${target.type} at (${action.coord.x}, ${action.coord.y})`,
-                );
                 if (isMarine(active) && active.type === 'marine_chain') {
                   this.onLog?.('Chainfist marine destroys the door automatically');
                   removeToken(this.board, target);
@@ -1283,7 +1286,7 @@ export class BasicRules implements Rules {
                 if (marineFacing) {
                   if (marine.type === 'marine_hammer') {
                     alienDice--;
-                    this.onLog?.('Hammer reduces alien dice by 1');
+                    this.onLog?.('Shield reduces alien dice by 1');
                   }
                   if (marine.type === 'marine_claws') {
                     marineDice++;
@@ -1292,17 +1295,17 @@ export class BasicRules implements Rules {
                 }
                 if (alienDice < 0) alienDice = 0;
                 if (marineDice < 0) marineDice = 0;
-                this.onLog?.(`Rolling ${marineDice} marine dice vs ${alienDice} alien dice`);
+                this.onLog?.(`Rolling ${marineDice} marine ${marineDice === 1 ? 'die' : 'dice'} vs ${alienDice} alien dice`);
                 let marineRolls = rollDice(marineDice);
                 let alienRolls = rollDice(alienDice);
                 this.onLog?.(`Marine rolls: ${formatRolls(marineRolls)}`);
                 this.onLog?.(`Alien rolls: ${formatRolls(alienRolls)}`);
                 const applyModifiers = (dice: number[]) => {
                   const bonus = marine.type === 'marine_hammer' ? 2 :
-                    ['marine_claws', 'marine_sarge'].includes(marine.type) ? 1 : 0;
+                    ['marine_claws', 'marine_sword'].includes(marine.type) ? 1 : 0;
                   if (!marineFacing || !bonus) return dice;
                   const name = marine.type === 'marine_hammer' ? 'Hammer' :
-                    marine.type === 'marine_claws' ? 'Claws' : 'Sarge';
+                    marine.type === 'marine_claws' ? 'Claws' : 'Sword';
                   const modified = dice.map(r => r + bonus);
                   this.onLog?.(`${name} adds +${bonus} to marine rolls`);
                   this.onLog?.(`Modified marine rolls: ${formatRolls(modified)}`);
@@ -1330,13 +1333,13 @@ export class BasicRules implements Rules {
                   this.onLog?.(`${ability} accepts the current rolls. ${scores}`);
                   return false;
                 };
-                if (marineFacing && marine.type === 'marine_sarge' && !marineWon() &&
-                    alienRolls.length && await requestReroll('Sarge', 'the highest alien die')) {
+                if (marineFacing && marine.type === 'marine_sword' && !marineWon() &&
+                    alienRolls.length && await requestReroll('Parry', 'the highest alien die')) {
                   const old = alienRolls[0];
                   const replacement = rollDice(1)[0];
                   alienRolls[0] = replacement;
                   alienRolls.sort((a, b) => b - a);
-                  this.onLog?.(`Sarge rerolls the highest alien die from ${old} to ${replacement}.`);
+                  this.onLog?.(`Parry rerolls the highest alien die from ${old} to ${replacement}.`);
                   this.onLog?.(`Alien rolls after reroll: ${formatRolls(alienRolls)}`);
                 }
                 if (marineFacing && marineHasGuard && !marineWon() &&
@@ -1424,7 +1427,7 @@ export class BasicRules implements Rules {
           if (active && isMarine(active) && typeof action.apCost === 'number') {
             if (getMarineWeapon(active.type) === 'bolter') {
               const coord = { ...active.cells[0] };
-              apRemaining -= action.apCost;
+              spendAP(active, action.apCost, 'goes on overwatch');
               this.board.tokens = this.board.tokens.filter(
                 (t) =>
                   !(
@@ -1459,7 +1462,7 @@ export class BasicRules implements Rules {
         case 'guard':
           if (active && isMarine(active) && typeof action.apCost === 'number') {
             const coord = { ...active.cells[0] };
-            apRemaining -= action.apCost;
+            spendAP(active, action.apCost, 'goes on guard');
             this.board.tokens = this.board.tokens.filter(
               (t) => !(t.type === 'overwatch' && t.cells.some((c) => sameCoord(c, coord))),
             );
@@ -1491,7 +1494,7 @@ export class BasicRules implements Rules {
             lastAction = null;
             lastShotTargetId = null;
             lastTurnWasFree = false;
-            apRemaining -= action.apCost;
+            spendAP(active, action.apCost, 'reveals itself');
             const blipType = active.type;
             const existingAliens = this.supply.alienCount;
             const maxTotal = Math.min(
@@ -1625,6 +1628,7 @@ export class BasicRules implements Rules {
             if (lurking) lurking.deactivated = true;
             lurking = reserved;
             if (reserved) {
+              this.onLog?.(`Player 2 activated a lurking ${isBlip(reserved) ? 'blip' : 'alien'}.`);
               active = null;
               this.emitStatus(6);
               this.onChange?.(this.board);
@@ -1659,14 +1663,15 @@ export class BasicRules implements Rules {
         }
         case 'door': {
           const cell = action.coord;
-          if (cell && typeof action.apCost === 'number') {
+          if (active && cell && typeof action.apCost === 'number') {
             const doorToken = this.board.tokens.find((t) =>
               t.cells.some((c) => sameCoord(c, cell)) &&
               (t.type === 'door' || t.type === 'dooropen'),
             );
             if (doorToken) {
               doorToken.type = doorToken.type === 'door' ? 'dooropen' : 'door';
-              apRemaining -= action.apCost;
+              spendAP(active, action.apCost,
+                `${doorToken.type === 'dooropen' ? 'opens' : 'closes'} the door at ${position(cell)}`);
               lastMove = false;
               lastAction = null;
               lastShotTargetId = null;
@@ -1680,6 +1685,7 @@ export class BasicRules implements Rules {
           break;
         }
         case 'pass': {
+          this.onLog?.(`Player ${this.activePlayer} ends their turn.`);
           supply.state.activeId = undefined;
           supply.state.remainingAP = undefined;
           lurking = undefined;
@@ -1971,6 +1977,9 @@ async function chooseFacing(
       onChange?.(board);
       continue;
     }
+    const cell = token.cells[0];
+    const location = cell ? `at (${cell.x}, ${cell.y})` : 'in reserve';
+    onLog?.(`Revealed alien ${location} faces ${token.rot}°.`);
     return choice;
   }
 }
@@ -2143,7 +2152,7 @@ function getMarineWeapon(type: string): 'bolter' | 'cannon' | 'flamer' | 'none' 
   switch (type) {
     case 'marine':
     case 'marine_chain':
-    case 'marine_sarge':
+    case 'marine_sword':
     case 'marine_axe':
       return 'bolter';
     case 'marine_flame':

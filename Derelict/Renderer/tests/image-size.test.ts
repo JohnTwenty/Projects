@@ -18,3 +18,10 @@ test('sprite image dimensions', () => {
   assert.equal(deactivated.width, 16);
   assert.equal(deactivated.height, 16);
 });
+
+test('marine sprites fit one cell', () => {
+  for (const weapon of ['bolter', 'flamer', 'sword', 'hammer', 'chain', 'cannon']) {
+    const name = `marine_${weapon}.png`;
+    assert.deepEqual(getPngSize(`../../../public/assets/images/${name}`), { width: 64, height: 64 }, name);
+  }
+});

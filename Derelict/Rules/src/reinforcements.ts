@@ -33,7 +33,7 @@ export class Reinforcements {
   }
 
   get entries() {
-    return this.board.tokens.filter(t => t.type === 'alien_entry');
+    return this.board.tokens.filter(t => t.type === 'entry_alien');
   }
 
   get units() {
