@@ -152,6 +152,7 @@ The following table lists all the different actions (choices) that are available
 |---------------|-------------|------------|---------|-------|
 | activate ally | 0           | 0         | 0        |  Generally first action in a turn when no unit has yet been activated. When a unit has been activated, activating the next unit forfeits all remaining action points of the current unit.     |
 | shoot bolter  | 1 or 0      | -         | -        |  Cost for marines is 0 when performed immediately following a move or turn action; else 1. |
+| reload cannon | 4           | -         | -        | Once per cannon marine per game. Restores ammunition to 10. |
 | shoot cannon  | 1 or 0      | -         | -        |  Cost for marines is 0 when performed immediately following a move or turn action; else 1. |
 | shoot flamer  | 2           | -         | -        |       |
 | assault       | 1           | 1         | -        |       |
@@ -384,9 +385,18 @@ Bolter | 2                     | 6+                     | 5+                    
 Cannon | 3                     | 5+                     | 4+                          |
 
 For example, a marine with a bolter will roll two dice, and will successfully destroy the target (alien or door removed) if either die lands on a 6.
-Sustained fire bonus: When a marine with a bolter or cannon repeats the shoot action to immediately shoot again at the same taget, the success condition from the subsequent shot column is used.
+Sustained fire bonus: When a marine with a bolter or cannon repeats the shoot action to immediately shoot again at the same target, the success condition from the subsequent shot column is used.
 
 On success, the targeted door or alien token is removed from the board.
+
+## Cannon ammunition, reload and overheating
+
+Each `marine_cannon` starts with 10 shots. Every shot spends one round, including misses, free shots after movement or turning, and automatic shots on overwatch. At zero rounds the marine leaves overwatch and cannot shoot or enter overwatch until reloaded.
+
+Once per game, each cannon marine may spend **4 AP** to reload. Set that cannon's ammunition to 10, discarding any remaining rounds. Reloading interrupts sustained fire. The status bar shows each surviving cannon's ammunition and adds **(reloaded)** once that marine has used the reload. Save both values with the marine.
+
+Only after reloading, **three identical dice** on any shot cause the cannon to overheat and explode, even on a miss or during overwatch. Resolve the shot first. Kill the gunner automatically, then roll one die separately for each other surviving marine or alien on the gunner's board section. A roll of **4 or higher** kills that unit. Blips, doors, and units on other sections are unaffected by the blast. A marine killed in the blast cannot fire a pending overwatch shot.
+
 
 ## Resolving Flamer Shots
 
@@ -399,7 +409,7 @@ All flame tokens are removed from the board at the start of the marine players' 
 
 ## Overwatch Action
 
-An activated marine can perform the overwatch action by spending 2 AP to get an overwatch token.
+An activated marine with a bolter or a loaded cannon can perform the overwatch action by spending 2 AP to get an overwatch token.
 If the marine had a guard token, this is removed. 
 After placing the overwatch token in the marine's cell, the marine's activation automatically ends, all its remaining ap are lost, and it receives a deactivated token. 
 After performing the overwatch action, the marine player may either activate a different marine available for activation or pass. All overwatch tokens are removed at start of the marine players' turn.
@@ -420,7 +430,6 @@ When the marine player chooses to unjam, the jam token is replaced with an overw
 
 ## TODO: Add more rules on the following topics in the future
 
-- TODO: cannon ammunition, cannon reload, malfunction
 - TODO: marines that saw an alien action via line of sight can also perform one action in the alien turn using command points after every alien action.
 
 

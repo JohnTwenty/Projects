@@ -174,6 +174,9 @@ async function init() {
   btnDeploy.textContent = "(D)eploy";
   actionButtons.appendChild(btnDeploy);
 
+  const btnReload = document.createElement("button");
+  btnReload.hidden = true;
+  actionButtons.appendChild(btnReload);
   const btnGuard = document.createElement("button");
   btnGuard.textContent = "(G)uard";
   actionButtons.appendChild(btnGuard);
@@ -196,6 +199,8 @@ async function init() {
   status.appendChild(statusAP);
   status.appendChild(statusCommand);
   status.appendChild(statusFlamer);
+  const statusCannon = document.createElement("div");
+  status.appendChild(statusCannon);
   side.appendChild(status);
 
   const ctx = canvas.getContext("2d");
@@ -296,6 +301,16 @@ async function init() {
   };
   function render(state: any) {
     currentState = state;
+    const cannons = state.tokens.filter((t: { type: string }) => t.type === "marine_cannon");
+    statusCannon.replaceChildren();
+    for (const gunner of cannons) {
+      const row = document.createElement("div");
+      const cell = gunner.cells[0];
+      const location = cannons.length > 1 ? ` (${cell.x}, ${cell.y})` : "";
+      const reload = gunner.attrs.cannonReloaded ? " (reloaded)" : "";
+      row.textContent = `Cannon Ammo${location}: ${gunner.attrs.cannonAmmo}${reload}`;
+      statusCannon.appendChild(row);
+    }
     canvas.width = size;
     canvas.height = size;
     rendererCore.resize(size, size);
@@ -410,6 +425,7 @@ async function init() {
         reveal: btnReveal,
         deploy: btnDeploy,
         guard: btnGuard,
+        reload: btnReload,
         command: btnCommand,
         pass: btnPass,
       },
