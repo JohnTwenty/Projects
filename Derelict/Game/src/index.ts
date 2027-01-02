@@ -29,6 +29,7 @@ export interface ChooseUI {
     reveal: HTMLButtonElement;
     deploy: HTMLButtonElement;
     guard: HTMLButtonElement;
+    reload?: HTMLButtonElement;
     command: HTMLButtonElement;
     pass: HTMLButtonElement;
   };
@@ -428,6 +429,12 @@ export class Game implements GameApi {
         if (buttons.deploy.disabled) return;
         setFilter(filter === "deploy" ? null : "deploy");
       }
+      const reload = options.find(o => o.action === "reload");
+      function onReload() {
+        if (!reload) return;
+        cleanup();
+        resolve(reload);
+      }
       function onGuard() {
         if (buttons.guard.disabled) return;
         const opt = options.find(
@@ -511,6 +518,10 @@ export class Game implements GameApi {
         buttons.manipulate.removeEventListener("click", onManipulate);
         buttons.reveal.removeEventListener("click", onReveal);
         buttons.deploy.removeEventListener("click", onDeploy);
+        if (buttons.reload) {
+          buttons.reload.hidden = true;
+          buttons.reload.removeEventListener("click", onReload);
+        }
         buttons.guard.removeEventListener("click", onGuard);
         buttons.overwatch.removeEventListener("click", onOverwatch);
         buttons.turnLeft.removeEventListener("click", onTurnLeft);
@@ -551,6 +562,11 @@ export class Game implements GameApi {
       buttons.manipulate.addEventListener("click", onManipulate);
       buttons.reveal.addEventListener("click", onReveal);
       buttons.deploy.addEventListener("click", onDeploy);
+      if (buttons.reload && reload) {
+        buttons.reload.hidden = false;
+        buttons.reload.textContent = `Reload (T): ${reload.apCost} AP`;
+        buttons.reload.addEventListener("click", onReload);
+      }
       buttons.guard.addEventListener("click", onGuard);
       buttons.overwatch.addEventListener("click", onOverwatch);
       buttons.turnLeft.addEventListener("click", onTurnLeft);
@@ -567,6 +583,7 @@ export class Game implements GameApi {
         v: onReveal,
         d: onDeploy,
         g: onGuard,
+        t: onReload,
         o: onOverwatch,
         l: onTurnLeft,
         r: onTurnRight,

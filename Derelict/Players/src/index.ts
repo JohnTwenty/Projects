@@ -13,6 +13,7 @@ export interface Choice {
     | 'activate'
     | 'door'
     | 'shoot'
+    | 'reload'
     | 'reveal'
     | 'deploy'
     | 'entry'

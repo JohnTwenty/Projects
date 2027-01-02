@@ -28,6 +28,7 @@ declare module 'derelict-players' {
       | 'activate'
       | 'door'
       | 'shoot'
+      | 'reload'
       | 'reveal'
       | 'deploy'
       | 'entry'

@@ -2,6 +2,23 @@ import { Reinforcements, type MissionFlags, type ReserveUnit } from './reinforce
 import type { BoardState, Coord, TokenInstance, Rotation } from 'derelict-boardstate';
 import type { Player, Choice } from 'derelict-players';
 
+const CANNON_CAPACITY = 10;
+const RELOAD_COST = 4;
+
+function cannonAmmo(marine: TokenInstance): number {
+  const ammo = marine.attrs?.cannonAmmo;
+  return typeof ammo === 'number' ? ammo : CANNON_CAPACITY;
+}
+
+function canReload(marine: TokenInstance, ap: number) {
+  return marine.type === 'marine_cannon' && !marine.attrs?.cannonReloaded && ap >= RELOAD_COST;
+}
+
+function canFireShots(marine: TokenInstance) {
+  const weapon = getMarineWeapon(marine.type);
+  return weapon === 'bolter' || (weapon === 'cannon' && cannonAmmo(marine) > 0);
+}
+
 const GREEN = '\x1b[32m';
 const RED = '\x1b[31m';
 const RESET = '\x1b[0m';
@@ -82,6 +99,11 @@ export class BasicRules implements Rules {
       .filter((n) => Number.isFinite(n));
     if (existingBlipIds.length > 0) {
       this.nextBlipId = Math.max(...existingBlipIds) + 1;
+    }
+    for (const marine of board.tokens) {
+      if (marine.type === 'marine_cannon') {
+        marine.attrs = { ...marine.attrs, cannonAmmo: cannonAmmo(marine) };
+      }
     }
     const flamerMarine = this.board.tokens.find((t) => t.type === 'marine_flame');
     if (flamerMarine) {
@@ -192,6 +214,55 @@ export class BasicRules implements Rules {
       this.overwatchHistory.delete(marine.instanceId);
     }
     return removed;
+  }
+
+  private explodeCannon(shooter: TokenInstance) {
+    const origin = shooter.cells[0];
+    const cells = new Set(getSegmentInfo(this.board, origin)?.cells.map(coordKey));
+    this.onLog?.(`Cannon overheats and explodes at (${origin.x}, ${origin.y}). The gunner is killed.`);
+    this.overwatchHistory.delete(shooter.instanceId);
+    removeToken(this.board, shooter);
+    for (const unit of this.board.tokens) {
+      if (!isMarine(unit) && unit.type !== 'alien') continue;
+      const cell = unit.cells[0];
+      if (!cells.has(coordKey(cell))) continue;
+      const [roll] = rollDice(1);
+      this.onLog?.(`${unit.type} at (${cell.x}, ${cell.y}) rolls ${roll} against the blast (4+ kills): ${roll >= 4 ? 'killed' : 'survives'}.`);
+      if (roll >= 4) {
+        this.overwatchHistory.delete(unit.instanceId);
+        removeToken(this.board, unit);
+      }
+    }
+  }
+
+  // Normal fire and overwatch use the same shot, ammo and malfunction rules.
+  private resolveShot(shooter: TokenInstance, target: TokenInstance, sustained: boolean) {
+    const cannon = shooter.type === 'marine_cannon';
+    const threshold = (cannon ? 5 : 6) - (sustained ? 1 : 0);
+    if (cannon) {
+      const remaining = cannonAmmo(shooter) - 1;
+      shooter.attrs = { ...shooter.attrs, cannonAmmo: remaining };
+      this.onLog?.(`Cannon ammo remaining: ${remaining}`);
+      if (!remaining) this.removeMarineStatusTokens(shooter);
+    }
+    this.onLog?.(sustained
+      ? `Sustained fire bonus applies (needs ${threshold}+)`
+      : `Needs ${threshold}+ on at least one die to hit`);
+    const rolls = rollDice(cannon ? 3 : 2);
+    this.onLog?.(`Rolls: ${formatRolls(rolls)}`);
+    const hit = rolls.some(r => r >= threshold);
+    if (!hit) {
+      this.onLog?.('Shot misses');
+    } else if (this.board.tokens.includes(target)) {
+      this.onLog?.('Shot hits! Target destroyed');
+      removeToken(this.board, target);
+    } else {
+      this.onLog?.('Target already destroyed by previous overwatch shot');
+    }
+    const matching = rolls.every(r => r === rolls[0]);
+    const exploded = cannon && shooter.attrs?.cannonReloaded === true && matching;
+    if (exploded) this.explodeCannon(shooter);
+    return { hit, exploded, jammed: !cannon && matching };
   }
 
   private moveJamTokens(origin: Coord, destination: Coord): void {
@@ -467,7 +538,7 @@ export class BasicRules implements Rules {
       const marines = this.board.tokens.filter(
         (t) =>
           isMarine(t) &&
-          getMarineWeapon(t.type) === 'bolter' &&
+          canFireShots(t) &&
           hasTokenAt(this.board, 'overwatch', t.cells[0]),
       );
       const eligible = marines.filter(
@@ -479,41 +550,25 @@ export class BasicRules implements Rules {
         return this.board.tokens.some((t) => t.instanceId === targetId);
       }
       let boardChanged = false;
-      let targetRemoved = false;
+      let checkReveals = false;
       for (const marine of eligible) {
+        // Another gunner's malfunction may have killed this watcher.
+        if (!this.board.tokens.includes(marine)) continue;
         this.onLog?.(
           `${marine.type} on overwatch fires at ${alien.type} in (${targetCoord.x}, ${targetCoord.y})`,
         );
         await this.onOverwatch?.(marine.cells[0], targetCoord);
         const lastTarget = this.overwatchHistory.get(marine.instanceId);
         const sustained = lastTarget === targetId;
-        const threshold = sustained ? 5 : 6;
-        if (sustained) {
-          this.onLog?.('Sustained fire bonus applies (needs 5+)');
-        } else {
-          this.onLog?.('Needs 6+ on at least one die to hit');
-        }
-        const rolls = rollDice(2);
-        this.onLog?.(`Rolls: ${formatRolls(rolls)}`);
-        const hit = rolls.some((r) => r >= threshold);
-        if (hit) {
-          const currentTarget = this.board.tokens.find((t) => t.instanceId === targetId);
-          if (currentTarget) {
-            this.onLog?.('Shot hits! Target destroyed');
-            removeToken(this.board, currentTarget);
-            boardChanged = true;
-            targetRemoved = true;
-          } else {
-            this.onLog?.('Target already destroyed by previous overwatch shot');
-          }
-        } else {
-          this.onLog?.('Shot misses');
-        }
+        const { hit, exploded, jammed } = this.resolveShot(marine, alien, sustained);
+        boardChanged ||= hit || exploded || marine.type === 'marine_cannon';
+        checkReveals ||= hit || exploded;
         if (this.onOverwatch) {
-          if (hit) this.onChange?.(this.board);
-          await this.onOverwatch(marine.cells[0], targetCoord, hit ? 'Hit' : 'Miss');
+          if (boardChanged) this.onChange?.(this.board);
+          const result = hit ? 'Hit' : 'Miss';
+          await this.onOverwatch(marine.cells[0], targetCoord, exploded ? result + ' · Cannon explodes' : result);
         }
-        const jammed = rolls.length >= 2 && rolls[0] === rolls[1];
+        if (exploded || !canFireShots(marine)) continue;
         const marineCoord = { ...marine.cells[0] };
         if (jammed) {
           this.onLog?.('Bolter jams! Overwatch token is replaced with jam token');
@@ -581,7 +636,7 @@ export class BasicRules implements Rules {
       if (boardChanged) {
         this.onChange?.(this.board);
       }
-      if (targetRemoved) {
+      if (checkReveals) {
         await checkInvoluntaryReveals();
       }
       return this.board.tokens.some((t) => t.instanceId === targetId);
@@ -823,7 +878,10 @@ export class BasicRules implements Rules {
             });
           }
           const weapon = getMarineWeapon(active.type);
-          if (weapon === 'bolter') {
+          if (canReload(active, apRemaining)) {
+            actionChoices.push({ type: 'action', action: 'reload', apCost: RELOAD_COST, apRemaining });
+          }
+          if (canFireShots(active)) {
             const shotCost = lastAction === 'move' || lastAction === 'turn' ? 0 : 1;
             if (apRemaining >= shotCost) {
               const targets = getShootTargets(this.board, active);
@@ -1094,11 +1152,23 @@ export class BasicRules implements Rules {
             this.emitStatus(apRemaining);
           }
           break;
+        case 'reload':
+          if (active && canReload(active, apRemaining)) {
+            spendAP(active, RELOAD_COST, 'reloads the cannon');
+            active.attrs = { ...active.attrs, cannonAmmo: CANNON_CAPACITY, cannonReloaded: true };
+            lastMove = false;
+            lastAction = null;
+            lastShotTargetId = null;
+            lastTurnWasFree = false;
+            this.onChange?.(this.board);
+            this.emitStatus(apRemaining);
+          }
+          break;
         case 'shoot':
           if (active && isMarine(active) && action.coord) {
             const targetCoord = action.coord;
             const weapon = getMarineWeapon(active.type);
-            if (weapon === 'bolter') {
+            if (canFireShots(active)) {
               const previousAction = lastAction;
               const shotCost = previousAction === 'move' || previousAction === 'turn' ? 0 : 1;
               if (apRemaining >= shotCost) {
@@ -1106,31 +1176,21 @@ export class BasicRules implements Rules {
                 if (target) {
                   const targetId = target.instanceId;
                   const sustained = previousAction === 'shoot' && lastShotTargetId === targetId;
-                  spendAP(active, shotCost, `fires bolter at ${target.type} in ${position(targetCoord)}`);
+                  spendAP(active, shotCost, `fires ${weapon} at ${target.type} in ${position(targetCoord)}`);
                   lastMove = false;
                   if (shotCost === 0) {
-                    this.onLog?.('Bolter shot is free immediately after moving or turning');
+                    this.onLog?.('Shot is free immediately after moving or turning');
                   }
-                  const diceCount = 2;
-                  const threshold = sustained ? 5 : 6;
-                  if (sustained) {
-                    this.onLog?.('Sustained fire bonus applies (needs 5+)');
-                  } else {
-                    this.onLog?.('Needs 6+ on at least one die to hit');
+                  const { hit, exploded } = this.resolveShot(active, target, sustained);
+                  if (exploded) {
+                    active = null;
+                    apRemaining = 0;
                   }
-                  const rolls = rollDice(diceCount);
-                  this.onLog?.(`Rolls: ${formatRolls(rolls)}`);
-                  if (rolls.some((r) => r >= threshold)) {
-                    this.onLog?.('Shot hits! Target destroyed');
-                    removeToken(this.board, target);
-                    this.onChange?.(this.board);
-                    await checkInvoluntaryReveals();
-                  } else {
-                    this.onLog?.('Shot misses');
-                  }
-                  lastAction = 'shoot';
-                  lastShotTargetId = targetId;
+                  lastAction = exploded ? null : 'shoot';
+                  lastShotTargetId = exploded ? null : targetId;
                   lastTurnWasFree = false;
+                  if (hit || weapon === 'cannon') this.onChange?.(this.board);
+                  if (hit || exploded) await checkInvoluntaryReveals();
                   this.emitStatus(apRemaining);
                 }
               }
@@ -1425,7 +1485,7 @@ export class BasicRules implements Rules {
           break;
         case 'overwatch':
           if (active && isMarine(active) && typeof action.apCost === 'number') {
-            if (getMarineWeapon(active.type) === 'bolter') {
+            if (canFireShots(active)) {
               const coord = { ...active.cells[0] };
               spendAP(active, action.apCost, 'goes on overwatch');
               this.board.tokens = this.board.tokens.filter(
@@ -2214,7 +2274,7 @@ function removeToken(board: BoardState, token: TokenInstance) {
     (t) =>
       t !== token &&
       !(t.cells.some((c) => sameCoord(c, coord)) &&
-        (t.type === 'guard' || t.type === 'overwatch' || t.type === 'jam')),
+        (t.type === 'guard' || t.type === 'overwatch' || t.type === 'jam' || t.type === 'deactivated')),
   );
 }
 

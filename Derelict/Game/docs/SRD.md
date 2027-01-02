@@ -62,6 +62,7 @@ The UI of the game page is as follows:
     * "Activated Unit Name: xyz"
     * "Activated Unit Role: xyz"
     * "AP remaining: n"
+    * "Cannon Ammo: n" appears for each surviving cannon marine on both turns. Include coordinates for multiple cannons and append "(reloaded)" after the one reload.
     * "Flamer fuel remaining: n" appears during the marine turn while any flamer marine remains in play, even with zero fuel or AP.
 	
 ## Control FLow
@@ -97,13 +98,14 @@ A keyboard key accelerator listed in the Key column has the same effect as click
 |---------------|------------|-------|-----------------|-----------------|-------|
 | done | Confirm Facing | n | none | none | Replaces Activate Ally during free orientation. Pass stays disabled. |
 | activate CELL | activate 	 | n	 | available ally  | purple          | |
-| shoot CELL    | shoot  	 | s	 | visible enemy   | orange          | all visible cells when button clicked; ap cost might be free; ammo availability for flamer; may disable on jam; button may name after weapon |
+| shoot CELL    | shoot  	 | s	 | visible enemy   | orange          | all visible cells when button clicked; ap cost might be free; ammo availability for flamer and cannon; may disable on jam; button may name after weapon |
 | move CELL     | move	     | m	 | legal move cell | green           | marines: fw+back, aliens and blips all 4 dirs. aliens and blips move ap might be free after turn action |
 | door CELL     | manipulate | e	 | adjacent door   | blue            | |	
 | assault CELL  | assault    | a	 | adjacent enemy  | red             | |
 | turn left	    | turn left  | l	 | none	           | none            | ap cost might be 0 after move action |
 | turn right    | turn right | r	 | none	           | none            | ap cost might be 0 after move action |
 | unjam         | clear jam	 | u	 | none		       | none            | on jam token; this could be rename of shoot button rather than distinct weapon |
+| reload | Reload | t | none | none | Show when the active cannon marine has 4 AP and has not reloaded yet. |
 | overwatch     | overwatch  | o	 | none	           | none            | ends activation	|
 | guard	        | guard	     | g	 | none	           | none            | ends activation 	|
 | command       | command    | c     | none            |                 | converts command point |
