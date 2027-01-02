@@ -343,9 +343,10 @@ When a marine is facing directly toward an alien, whether as attacker or defende
 If one side has rolled a higher result on any of its dice than the highest result of the other side, then this side is the winner.
 If both sides have the same highest die roll desult, then the assault is tied.
 
-When a marine of specific token types marine_sarge or marine_hammer is facing directly toward an alien, whether as attacker or defender, and did not win the assault, it must be offered the choice to re-roll the alien's highest scoring die or accept the outcome.
+**Parry** is exclusive to the sword wielded by `marine_sarge`. If the sergeant faces the alien directly and loses or ties the assault, the marine player may reroll the highest alien die once or accept the result. This applies whether the sergeant attacks or defends.
 Before each reroll choice, show the current highest modified scores and the outcome if the dice stand. Log acceptance or record the replacement roll and the updated dice. Re-evaluate the outcome before offering any further reroll.
-After this first potential re-roll, when a marine is on guard (it has a guard token in its cell), and it has not won the assault, it must be offered the choice to re-roll all its dice for a second chance, or accept the outcome.  
+
+**Guard** applies independently of Parry. After resolving any Parry choice, if a marine with a guard token in its cell faces the alien directly and still loses or ties, the marine player may reroll all marine dice once or accept the result.
 After a potential re-roll the win or tie situation is re-evaluated, and now the results are final:
 
 If the attacker wins, the defender is removed from he board, including any guard, overwatch, or jam tokens in their cell.
@@ -420,7 +421,6 @@ When the marine player chooses to unjam, the jam token is replaced with an overw
 ## TODO: Add more rules on the following topics in the future
 
 - TODO: cannon ammunition, cannon reload, malfunction
-- TODO: marine-hammer is also sarge and may reroll assaults
 - TODO: marine-sarge should probably be renamed marine-sword for consistency.
 - TODO: rename tokens for consistency, incl. alien_entry to entry_alien, and objective to objective_flame.
 - TODO: marines that saw an alien action via line of sight can also perform one action in the alien turn using command points after every alien action.
