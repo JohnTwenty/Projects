@@ -1494,7 +1494,7 @@ test('assault action offered and removes alien on win', async () => {
   assert.ok(secondOpts.some((o) => o.action === 'assault'));
   assert.ok(!tokensAfter.includes('alien'));
   assert.ok(
-    logs.some((m) => m.includes('Rolling 1 marine dice vs 3 alien dice')),
+    logs.some((m) => m.includes('Rolling 1 marine die vs 3 alien dice')),
   );
   assert.ok(logs.some((m) => m.includes('Marine rolls')));
   assert.ok(logs.some((m) => m.includes('Alien rolls')));
@@ -1618,7 +1618,7 @@ test('marine_hammer assault logs modifiers', async () => {
   await rules.runGame(player, player);
   Math.random = originalRandom;
 
-  assert.ok(logs.some((m) => m.includes('Hammer reduces alien dice')));
+  assert.ok(logs.some((m) => m.includes('Shield reduces alien dice')));
   assert.ok(logs.some((m) => m.includes('Hammer adds +2 to marine rolls')));
 });
 
@@ -1833,3 +1833,31 @@ for (const decision of ['accept', 'reroll']) {
     }
   });
 }
+
+test('each alien close assault logs its target and AP before shield and dice', async t => {
+  const board = {
+    size: 5, segments: [], tokens: [
+      { instanceId: 'm', type: 'marine_hammer', rot: 0, cells: [{x:1,y:1}] },
+      { instanceId: 'a', type: 'alien', rot: 180, cells: [{x:1,y:2}] },
+    ],
+  };
+  const logs = [];
+  const rules = new BasicRules(board, undefined, undefined, { activePlayer: 2 }, m => logs.push(m));
+  const dice = [4, 6, 3, 2, 1, 1];
+  t.mock.method(Math, 'random', () => (dice.shift() - 0.5) / 6);
+  const moves = ['activate', 'assault', 'assault'];
+  const alien = { choose: async options => {
+    const name = moves.shift();
+    return options.find(o => o.action === name);
+  }};
+  await rules.runGame({ choose: async () => assert.fail('Unexpected marine choice') }, alien);
+  const combat = logs.filter(m => /close assault|Shield reduces|Assault tied|Defender wins/.test(m));
+  assert.deepEqual(combat, [
+    'alien at (1, 2) performs a close assault on marine_hammer at (1, 1) (1 AP, 5 AP remaining).',
+    'Shield reduces alien dice by 1',
+    'Assault tied',
+    'alien at (1, 2) performs a close assault on marine_hammer at (1, 1) (1 AP, 4 AP remaining).',
+    'Shield reduces alien dice by 1',
+    'Defender wins assault',
+  ]);
+});

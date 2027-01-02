@@ -62,7 +62,7 @@ The UI of the game page is as follows:
     * "Activated Unit Name: xyz"
     * "Activated Unit Role: xyz"
     * "AP remaining: n"
-    * "Flamer fuel remaining: n"
+    * "Flamer fuel remaining: n" appears during the marine turn while any flamer marine remains in play, even with zero fuel or AP.
 	
 ## Control FLow
 
@@ -133,4 +133,4 @@ On a shared screen, only the alien player should view the alien turn. Blip value
 
 Keep a white border around the active counter even at zero AP, including after spending an AP granted by a command point. During free orientation the border identifies the counter being turned.
 
-Reroll dialogs show the current command point roll or the modified assault scores and the outcome without a reroll. The shared log records the choice and any replacement dice.
+Reroll dialogs show the current command point roll or the modified assault scores and the outcome without a reroll. The shared log identifies each action, including repeated close assaults, and reports AP costs and remaining AP. Blip values stay private until reveal. The shared log records the choice and any replacement dice.
